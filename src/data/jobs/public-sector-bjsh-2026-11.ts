@@ -1,4 +1,5 @@
 // 处置记录（2026-11-05 ::mergelocal）：id 3102（上海市委党校）与第一批 public-sector-2026-11 批次公告重复，按去重规则删除本条，保留第一批版本
+// 处置记录（2026-11-28 用户指示清理过期岗位）：删除报名截止早于 2026-11-28 或状态已截止的条目；language-humanities 天津子集因源站下线/回源失配一并删除
 import type { Job } from '../../lib/types';
 
 /**
@@ -14,36 +15,6 @@ import type { Job } from '../../lib/types';
 export type JobWithWindow = Job & { application_opens_at?: string; job_functions?: string[] };
 
 const records: JobWithWindow[] = [
-  {
-    id: 3101,
-    title: '北京第二实验学校面向2027年应届毕业生和社会人员公开招聘公告',
-    organization: '北京第二实验学校',
-    province: '北京', city: '北京', location: '北京市',
-    org_type: '事业单位', job_type: '教学',
-    original_major_requirements: '',
-    platform_disciplines: [],
-    required_skills: [],
-    preferred_skills: [],
-    education: '',
-    experience: '',
-    salary: null,
-    description: '公告级条目：北京第二实验学校（由北京市第四中学负责承办）面向2027年应届毕业生和社会人员公开招聘管理岗及专业技术岗工作人员共10名，具体岗位及要求见公告附件《北京第二实验学校面向2027年应届毕业生和社会人员公开招聘岗位信息表》；报考应届毕业生限北京生源，社会人员限报名截止时具有北京市常住户口且人事行政关系及档案在京。',
-    responsibilities: '',
-    application_info: '原公告：“报名2026年11月9日（周一）9:00至2026年11月16日（周一）17:00。”具备资格条件的报考人员登录 https://www.qgsydw.com/xxywzlzt/bmzt/2488 进入“北京第二实验学校2026年公开招聘报名系统”服务平台，按系统提示进行基本信息录入并选择报考岗位报名，每名报考人员限报一个岗位。',
-    application_opens_at: '2026-11-09',
-    published_at: '2026-11-05', deadline: '2026-11-16',
-    source_name: '北京市人力资源和社会保障局', source_type: '政府',
-    source_url: 'https://rsj.beijing.gov.cn/xxgk/gkzp/202611/t20261105_4933871.html',
-    fetched_at: '2026-11-05', last_verified: '2026-11-05', status: '招聘中', is_demo: false, recruit_type: '社招',
-    verification_level: '逐字段核验',
-    source_title: '北京第二实验学校面向2027年应届毕业生和社会人员公开招聘公告',
-    source_evidence: [
-      '2026年北京第二实验学校面向社会公开招聘工作人员，共10名',
-      '报名2026年11月9日（周一）9:00至2026年11月16日（周一）17:00',
-      '（三）报考人员须具有硕士研究生及以上学历，并取得相应学位',
-      '进入“北京第二实验学校2026年公开招聘报名系统”',
-    ],
-  },
   {
     id: 3103,
     title: '2027年上海浦东新区学校教师招聘公告（上海师范大学附属浦东临港科创中学）',

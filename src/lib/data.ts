@@ -17,12 +17,14 @@ export interface JobFilters {
   job_function?: string;
   status?: string;
   keyword?: string;
+  recent_days?: string;
   sort?: 'newest' | 'verified' | 'deadline';
 }
 
 // 对任意目录应用筛选与排序（不含分页）的纯函数；getJobs 在此之上做分页包装。
 // 抽为独立纯函数，便于对混合目录（含/不含 job_functions 字段）做单元测试。
-export function filterJobs(jobs: Job[], filters: JobFilters = {}): Job[] {
+// today 仅供测试注入当前日期（「最近新增」按日历日计算 cutoff），缺省取系统今天。
+export function filterJobs(jobs: Job[], filters: JobFilters = {}, today: Date = new Date()): Job[] {
   let result = [...jobs];
 
   if (filters.region && filters.region !== '其他地区') {
@@ -51,6 +53,17 @@ export function filterJobs(jobs: Job[], filters: JobFilters = {}): Job[] {
     );
   }
   if (filters.status) result = result.filter(j => j.status === filters.status);
+  // 「最近新增」：按入库日期（fetched_at，YYYY-MM-DD）过滤最近 N 天内新增的记录；
+  // 非正整数按无筛选处理，与岗位职能过滤的非枚举语义一致（docs/interaction.md §6）。
+  const recentDays = parseInt(filters.recent_days || '', 10);
+  if (Number.isFinite(recentDays) && recentDays > 0) {
+    const cutoff = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    cutoff.setDate(cutoff.getDate() - recentDays);
+    const mm = String(cutoff.getMonth() + 1).padStart(2, '0');
+    const dd = String(cutoff.getDate()).padStart(2, '0');
+    const cutoffStr = `${cutoff.getFullYear()}-${mm}-${dd}`;
+    result = result.filter(j => j.fetched_at >= cutoffStr);
+  }
   if (filters.keyword) {
     const kw = filters.keyword.toLowerCase();
     result = result.filter(j =>

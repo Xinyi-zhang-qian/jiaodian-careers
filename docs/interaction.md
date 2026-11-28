@@ -25,7 +25,7 @@
 
 # 3. 全局交互协议
 
-- **URL 参数协议**（/jobs 页）：`q`（关键词）、`region`（地区）、`city`（城市）、`org_type`（单位类型）、`job_type`（岗位类型）、`education`（学历）、`discipline`（主学科）、`secondary_discipline`（第二学科/技能）、`function`（岗位职能，取职能枚举值）、`status`（招聘状态）、`sort`（newest/verified/deadline，缺省 newest）、`page`（页码，缺省 1）。筛选变化经 `router.replace` 同步到 URL（`scroll: false`）；空值与缺省值不写入。
+- **URL 参数协议**（/jobs 页）：`q`（关键词）、`region`（地区）、`city`（城市）、`org_type`（单位类型）、`job_type`（岗位类型）、`education`（学历）、`discipline`（主学科）、`secondary_discipline`（第二学科/技能）、`function`（岗位职能，取职能枚举值）、`status`（招聘状态）、`recent`（最近新增，取 7/30，表示入库时间在最近 7/30 天内）、`sort`（newest/verified/deadline，缺省 newest）、`page`（页码，缺省 1）。筛选变化经 `router.replace` 同步到 URL（`scroll: false`）；空值与缺省值不写入。
 - **收藏存储协议**：localStorage 键 `jiaodian-favorites`，JSON 数字数组；解析失败按空数组处理。
 - **画像存储协议**（第 3 轮新增）：localStorage 键 `jiaodian-profile`，结构 `{ education: [{ stage, major }], work: [{ title }], skills: [string] }`；解析失败按空画像处理；增删条目即写入并触发推荐重算。
 - **核验徽标色彩协议**（★ 统一）：逐字段核验=绿、来源核验=蓝、关键字段核验=琥珀、待核实=黄；「即将截止」标识=红色强调，「报名已截止」标识=中性灰。全站一致。
@@ -87,6 +87,7 @@
 | 主学科下拉（11 项） | 选择 | DISCIPLINES 名称 | 过滤；URL 同步 | 同上 |
 | 第二学科/技能输入框 | 输入即筛选 | 文本 | 按方向标签/技能包含匹配 | 无 |
 | 招聘状态下拉（3 项） | 选择 | 招聘中/已截止/状态待核实 | 过滤；URL 同步 | 同上 |
+| 新增时间下拉（最近新增，3 项） | 选择 | 全部/7/30 | 按入库日期过滤最近 7/30 天新增记录；URL 同步 `recent` | 非正整数按无筛选处理 |
 | 排序下拉（3 项） | 选择 | newest/verified/deadline | 重排；deadline 升序（null 殿后）；URL 同步 | 非法值回退 newest |
 | 「清除」按钮 | 点击 | — | 全部筛选重置 | 无 |
 | 分页控件 | 点击 | 页码 | 翻页；越界按钮禁用；URL 非法页码按 1 处理 | — |

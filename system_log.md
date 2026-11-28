@@ -137,3 +137,12 @@
 ## [2026-11-28 19:20:51] ::push（用户消息明确指示"网站好像没更新，你更新一下"）
 - 远程分支: main | 关系: 本地严格包含远程 | 推送: 已推送 d62d673..88e480e
 - 内容: 哲学与文理交叉增补批次 8 条（id 3434-3441）+ 测试口径 281 + status/system_log 更新；Render 按 render.yaml 自动构建（prebuild audit:jobs:offline 门禁）
+
+## [2026-11-28 20:21:45] ::dev（AI/项目管理/AI4S/编辑扩充批次 + 过期岗位清理，主 Agent 直采——用户消息指示"搜索AI、项目管理、AI4S、编辑相关岗位增加至少30条、网页搜索增加最近新增选项、删除已过期岗位"）
+- 新增批次: src/data/jobs/ai-pm-ai4s-editing-2026-11.ts（id 3442-3474 共 33 条：AI 12、项目管理 5、AI4S 5、编辑出版 11；155 逐字段/60 来源/18 关键字段）并注册进 index.ts（15 批次）
+- 采集方式: 3 个采集子代理并行检索（workspace/acq-2026-11-28/{a,b,c}.json），每条经 scripts/tmp-verify-acq.ts（审计同款规则）自检全 PASS 后合并；同公告多岗位共用来源 URL 按既有惯例允许
+- 清理: 删除 81 条——71 条报名截止早于 2026-11-28 或状态已截止（restored 41、beijing 9、shanghai 7、public-sector 4、comprehensive 6、lang-hum 1、core 1、research 1、bjsh 1），另删除 language-humanities 天津子集 10 条（3424-3433，源站下线/回源失配，此前已向用户报备）
+- 处置: id 3465/3473（高校人才网来源）合并复验时该站对本机审计 UA 临时拦截（HTTP 000/403），按失效来源规则收敛为「关键字段核验」，页面稳定后回升；其余 37 条高校人才网历史记录保留原层级（2026-11-11 已在线验证），拦截解除后复跑全量在线审计
+- 前端: /jobs 筛选新增「新增时间」下拉（最近新增 7/30 天，URL 参数 recent），filterJobs 增加 recent_days 过滤（today 可注入测试）；interaction.md §3/§6 同步；jobs-ui 新增 2 组边界用例（cutoff 含当天、非法值不过滤）
+- 测试口径: data-foundation 233（155/60/18）；data-acquisition 各批次 minCount 与第 2 轮/综合平台数量、分类断言按清理后实际调整；9/9 套件通过；tsc --noEmit 无错误；构建成功（233 详情页）
+- 已知事项: 全量在线审计在连续抓取下出现限流漂移（3201-3207、3305-3324、3402-3422 等历史已验证条目间歇失败），非本批引入

@@ -118,6 +118,28 @@ test('getJobs 对全量目录的职能过滤行为一致', () => {
   assert.equal(getJobs({ job_function: '非枚举值' }).total, jobsCatalog.length);
 });
 
+// —— 最近新增筛选（按入库日期 fetched_at，今天注入为 TODAY） ———————————
+
+test('最近新增筛选命中 cutoff 起的入库记录', () => {
+  const catalog: Job[] = [
+    makeJob(1, { title: '三天前入库', fetched_at: '2026-11-01' }),
+    makeJob(2, { title: '恰在七天 cutoff 当天入库', fetched_at: '2026-10-28' }),
+    makeJob(3, { title: '恰在三十天 cutoff 当天入库', fetched_at: '2026-10-05' }),
+    makeJob(4, { title: '更早入库', fetched_at: '2026-10-01' }),
+  ];
+  // TODAY=2026-11-04：最近 7 天 cutoff=2026-10-28（含当天），三十天 cutoff=2026-10-05（含当天）。
+  assert.deepEqual(filterJobs(catalog, { recent_days: '7' }, TODAY).map((j) => j.id), [1, 2]);
+  assert.deepEqual(filterJobs(catalog, { recent_days: '30' }, TODAY).map((j) => j.id), [1, 2, 3]);
+});
+
+test('最近新增筛选对非法值与缺省值不过滤', () => {
+  const catalog: Job[] = [makeJob(1, { fetched_at: '2026-01-01' })];
+  assert.equal(filterJobs(catalog, { recent_days: '' }, TODAY).length, 1);
+  assert.equal(filterJobs(catalog, { recent_days: 'abc' }, TODAY).length, 1);
+  assert.equal(filterJobs(catalog, { recent_days: '-3' }, TODAY).length, 1);
+  assert.equal(filterJobs(catalog, {}, TODAY).length, 1);
+});
+
 // —— deadlineDaysLeft（模块交互文档 §3） ——————————————————————
 
 test('无 deadline 返回 null', () => {

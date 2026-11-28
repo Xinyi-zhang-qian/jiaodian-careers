@@ -1,3 +1,4 @@
+// 处置记录（2026-11-28 用户指示清理过期岗位）：删除报名截止早于 2026-11-28 或状态已截止的条目；language-humanities 天津子集因源站下线/回源失配一并删除
 import type { Job } from '../../lib/types';
 
 /**
@@ -135,36 +136,6 @@ const records: JobWithWindow[] = [
       '入职前取得或即将取得博士学位，年龄一般在35周岁以下',
       '邮箱yankaiqi@mail.ipc.ac.cn，邮件标题注明：应聘某某岗位+本人姓名+高校人才网',
       '中关村园区、廊坊园区',
-    ],
-    job_functions: ['科研'],
-  },
-  {
-    id: 3014,
-    title: '中国医学科学院病原生物学研究所2026年度第二批社会公开招聘公告',
-    organization: '中国医学科学院病原生物学研究所',
-    province: '北京', city: '北京', location: '北京市',
-    org_type: '科研院所', job_type: '科研',
-    original_major_requirements: '原公告（岗位示例）：“1001 基础医学、0710 生物学、0906 兽医学、1007 药学、0831 生物医学工程……”',
-    platform_disciplines: [],
-    required_skills: [],
-    preferred_skills: [],
-    education: '研究岗要求博士研究生；技术岗与综合岗要求硕士研究生及以上',
-    experience: '应聘人员工作年限计算时间截至2026年10月31日',
-    salary: null,
-    description: '公告级条目：中国医学科学院病原生物学研究所2026年度第二批面向社会公开招聘12名工作人员，共6个岗位（YJ01、YJ02研究岗4+2人，JS01、JS02、JS03技术岗2+1+1人，ZH01综合岗2人）；招聘范围含具有北京市常住户口（不含学生集体户）的社会人员等三类人员。',
-    responsibilities: '',
-    application_info: '原公告：“截止时间：2026-11-18”；《岗位申请表》与合并PDF扫描件“以邮件附件的形式发送至报名邮箱（recruit@ipbcams.ac.cn）”，每人“限报一个岗位”。',
-    published_at: '2026-10-28', deadline: '2026-11-18',
-    source_name: '高校人才网（转载）', source_type: '其他',
-    source_url: 'https://www.gaoxiaojob.com/announcement/detail/440705.html',
-    fetched_at: '2026-11-05', last_verified: '2026-11-05', status: '招聘中', is_demo: false, recruit_type: '社招',
-    verification_level: '逐字段核验',
-    source_title: '中国医学科学院病原生物学研究所2026年度第二批社会公开招聘公告',
-    source_evidence: [
-      '2026年度第二批拟面向社会公开招聘12名工作人员',
-      '截止时间：2026-11-18',
-      '以邮件附件的形式发送至报名邮箱（recruit@ipbcams.ac.cn）',
-      '具有北京市常住户口（不含学生集体户）的社会人员',
     ],
     job_functions: ['科研'],
   },

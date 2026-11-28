@@ -15,8 +15,9 @@ import tencentHuawei from './tencent-huawei-2026-11';
 import comprehensive from './comprehensive-2026-11';
 import languageHumanities from './language-humanities-2026-11';
 import philInter from './phil-inter-2026-11';
+import aiPmAi4sEditing from './ai-pm-ai4s-editing-2026-11';
 
 // 规范数据源唯一聚合入口：显式列出全部批次并聚合（契约 13，禁止目录扫描式动态导入）。
-const jobsCatalog: Job[] = [...coreVerified, ...leads, ...shlab, ...restored, ...beijing, ...shanghai, ...crossDisciplinary, ...publicSector, ...researchInstitutes, ...enterpriseBigtech, ...publicSectorBjsh, ...tencentHuawei, ...comprehensive, ...languageHumanities, ...philInter];
+const jobsCatalog: Job[] = [...coreVerified, ...leads, ...shlab, ...restored, ...beijing, ...shanghai, ...crossDisciplinary, ...publicSector, ...researchInstitutes, ...enterpriseBigtech, ...publicSectorBjsh, ...tencentHuawei, ...comprehensive, ...languageHumanities, ...philInter, ...aiPmAi4sEditing];
 
 export default jobsCatalog;

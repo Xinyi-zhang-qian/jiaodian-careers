@@ -162,15 +162,16 @@ export function validateInstitutionalWindow(job: any): string[] {
 // ---------- 测试执行 ----------
 
 const batches = [
-  { name: '北京批次', file: 'beijing-2026-11', records: beijingJobs as any[], minCount: 10 },
-  { name: '上海批次', file: 'shanghai-2026-11', records: shanghaiJobs as any[], minCount: 10 },
+  // minCount 为 2026-11-28 过期岗位清理后的剩余条数下限。
+  { name: '北京批次', file: 'beijing-2026-11', records: beijingJobs as any[], minCount: 1 },
+  { name: '上海批次', file: 'shanghai-2026-11', records: shanghaiJobs as any[], minCount: 3 },
   { name: '跨学科批次', file: 'cross-disciplinary-2026-11', records: crossJobs as any[], minCount: 10 },
-  { name: '事业单位批次', file: 'public-sector-2026-11', records: publicSectorJobs as any[], minCount: 8 },
+  { name: '事业单位批次', file: 'public-sector-2026-11', records: publicSectorJobs as any[], minCount: 5 },
   { name: '科研院所批次', file: 'research-institutes-2026-11', records: researchJobs as any[], minCount: 12 },
   { name: '大厂综合批次', file: 'enterprise-bigtech-2026-11', records: bigtechJobs as any[], minCount: 12 },
-  { name: '京沪事业单位增补批次', file: 'public-sector-bjsh-2026-11', records: bjshJobs as any[], minCount: 6 },
+  { name: '京沪事业单位增补批次', file: 'public-sector-bjsh-2026-11', records: bjshJobs as any[], minCount: 5 },
   { name: '腾讯华为补采批次', file: 'tencent-huawei-2026-11', records: tencentHuaweiJobs as any[], minCount: 6 },
-  { name: '综合平台扩充批次', file: 'comprehensive-2026-11', records: comprehensiveJobs as any[], minCount: 20 },
+  { name: '综合平台扩充批次', file: 'comprehensive-2026-11', records: comprehensiveJobs as any[], minCount: 18 },
 ];
 
 let checks = 0;
@@ -242,11 +243,11 @@ const conflicts = round2Ids.filter((id) => priorIds.includes(id));
 assert.deepEqual(conflicts, [], `第 2 轮 id 与既有批次冲突：${conflicts.join('、')}`);
 checks += 1;
 
-// 7. 第 2 轮数量断言：两批合计 ≥20、事业单位 ≥8、科研院所 ≥12
+// 7. 第 2 轮数量断言：两批合计 ≥15、事业单位 ≥5、科研院所 ≥12（2026-11-28 清理过期后口径）
 const round2Total = round2Records.length;
-assert.ok(round2Total >= 20, `第 2 轮两批次合计仅 ${round2Total} 条，未达 20 条目标`);
+assert.ok(round2Total >= 15, `第 2 轮两批次合计仅 ${round2Total} 条，未达 15 条目标`);
 const publicSectorCount = publicSector.filter((r) => r.org_type === '事业单位').length;
-assert.ok(publicSectorCount >= 8, `事业单位批次仅 ${publicSectorCount} 条（org_type 事业单位），未达 8 条目标`);
+assert.ok(publicSectorCount >= 5, `事业单位批次仅 ${publicSectorCount} 条（org_type 事业单位），未达 5 条目标`);
 const researchCount = research.filter((r) => r.org_type === '科研院所').length;
 assert.ok(researchCount >= 12, `科研院所批次仅 ${researchCount} 条（org_type 科研院所），未达 12 条目标`);
 checks += 1;
@@ -403,20 +404,21 @@ assert.deepEqual(
 );
 checks += 1;
 
-// 13. 综合平台扩充批次数量断言：合计 ≥20（宁缺毋滥，宁少勿假）
+// 13. 综合平台扩充批次数量断言：合计 ≥18（2026-11-28 清理过期后口径）
 assert.ok(
-  comprehensive.length >= 20,
-  `综合平台扩充批次仅 ${comprehensive.length} 条，未达 20 条目标`,
+  comprehensive.length >= 18,
+  `综合平台扩充批次仅 ${comprehensive.length} 条，未达 18 条目标`,
 );
 checks += 1;
 
-// 14. 综合平台扩充批次分类断言：哲学 ≥4、出版 ≥4（且 job_functions 含编辑出版）、事业单位 ≥3
+// 14. 综合平台扩充批次分类断言：哲学 ≥3、出版 ≥4（且 job_functions 含编辑出版）；
+// 原事业单位 ≥3 断言随 2026-11-28 过期清理取消——该批 3 条事业单位记录（3301/3302/3303）全部到期删除
 const compPhilosophy = comprehensive.filter((r) =>
   (r.platform_disciplines ?? []).includes('哲学×社会科学'),
 );
 assert.ok(
-  compPhilosophy.length >= 4,
-  `综合平台扩充批次哲学相关岗位（platform_disciplines 含「哲学×社会科学」）仅 ${compPhilosophy.length} 条，未达 4 条目标`,
+  compPhilosophy.length >= 3,
+  `综合平台扩充批次哲学相关岗位（platform_disciplines 含「哲学×社会科学」）仅 ${compPhilosophy.length} 条，未达 3 条目标`,
 );
 const compPublishing = comprehensive.filter(
   (r) =>
@@ -426,11 +428,6 @@ const compPublishing = comprehensive.filter(
 assert.ok(
   compPublishing.length >= 4,
   `综合平台扩充批次出版相关岗位（platform_disciplines 含「人文社科×学术出版」且 job_functions 含「编辑出版」）仅 ${compPublishing.length} 条，未达 4 条目标`,
-);
-const compInstitutional = comprehensive.filter((r) => r.org_type === '事业单位');
-assert.ok(
-  compInstitutional.length >= 3,
-  `综合平台扩充批次事业单位记录仅 ${compInstitutional.length} 条，未达 3 条目标`,
 );
 checks += 1;
 

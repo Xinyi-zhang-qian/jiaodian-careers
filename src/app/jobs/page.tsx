@@ -23,6 +23,7 @@ function JobsContent() {
     discipline: searchParams.get('discipline') || '',
     secondary_discipline: searchParams.get('secondary_discipline') || '',
     status: searchParams.get('status') || '',
+    recent_days: searchParams.get('recent') || '',
     sort: (searchParams.get('sort') as 'newest' | 'verified' | 'deadline') || 'newest',
     page: parseInt(searchParams.get('page') || '1', 10),
   });
@@ -40,8 +41,8 @@ function JobsContent() {
   useEffect(() => {
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
-      // 状态键 job_function 对应 URL 参数 function，其余键与 URL 参数同名；空值不写入。
-      const urlKey = key === 'job_function' ? 'function' : key;
+      // 状态键 job_function 对应 URL 参数 function、recent_days 对应 recent，其余键与 URL 参数同名；空值不写入。
+      const urlKey = key === 'job_function' ? 'function' : key === 'recent_days' ? 'recent' : key;
       if (value && value !== 'newest' && value !== 1) {
         params.set(urlKey, String(value));
       }
@@ -59,6 +60,7 @@ function JobsContent() {
     primary_discipline: filters.discipline,
     secondary_discipline: filters.secondary_discipline,
     status: filters.status,
+    recent_days: filters.recent_days,
     keyword: filters.q,
     page: filters.page,
     sort: filters.sort,
@@ -75,12 +77,12 @@ function JobsContent() {
   const clearFilters = () => {
     setFilters({
       q: '', region: '', city: '', org_type: '', job_type: '', job_function: '',
-      education: '', discipline: '', secondary_discipline: '', status: '',
+      education: '', discipline: '', secondary_discipline: '', status: '', recent_days: '',
       sort: 'newest', page: 1,
     });
   };
 
-  const hasActiveFilters = filters.region || filters.city || filters.org_type || filters.job_type || filters.job_function || filters.education || filters.discipline || filters.secondary_discipline || filters.status || filters.q;
+  const hasActiveFilters = filters.region || filters.city || filters.org_type || filters.job_type || filters.job_function || filters.education || filters.discipline || filters.secondary_discipline || filters.status || filters.recent_days || filters.q;
 
   return (
     <div>
@@ -228,6 +230,19 @@ function JobsContent() {
               >
                 <option value="">全部</option>
                 {JOB_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </FilterGroup>
+
+            {/* Recently Added */}
+            <FilterGroup label="新增时间">
+              <select
+                value={filters.recent_days}
+                onChange={(e) => updateFilter('recent_days', e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
+              >
+                <option value="">全部</option>
+                <option value="7">最近新增（7 天内上架）</option>
+                <option value="30">最近新增（30 天内上架）</option>
               </select>
             </FilterGroup>
           </div>
