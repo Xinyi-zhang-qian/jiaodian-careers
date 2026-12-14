@@ -149,6 +149,20 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section aria-labelledby="college-heading" className="space-y-4">
+        <h2 id="college-heading" className="text-2xl font-semibold">江浙沪院校招聘</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link href="/colleges/vocational/" className="rounded-2xl border border-border bg-surface p-5 hover:border-brand">
+            <h3 className="text-lg font-semibold text-brand">大专（高职） →</h3>
+            <p className="mt-1 text-sm text-text-secondary">查找高职教师岗，可筛选国家双高院校。</p>
+          </Link>
+          <Link href="/colleges/undergraduate/" className="rounded-2xl border border-border bg-surface p-5 hover:border-brand">
+            <h3 className="text-lg font-semibold text-brand">普通本科 →</h3>
+            <p className="mt-1 text-sm text-text-secondary">按历史一本、二本批次查找院校及哲学相关岗位。</p>
+          </Link>
+        </div>
+      </section>
+
       <section className="flex flex-col gap-4 rounded-2xl border border-brand/20 bg-brand/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <p className="text-sm font-medium text-brand">新增方向分析</p>
