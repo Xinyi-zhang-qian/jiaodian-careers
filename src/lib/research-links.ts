@@ -4,11 +4,11 @@ export interface ResearchLink {
   label: string;
   query: string;
   href: string;
-  fallbackHref: string;
+  directHref: string;
 }
 
 const XIAOHONGSHU_SEARCH = 'https://www.xiaohongshu.com/search_result?keyword=';
-const BAIDU_SITE_SEARCH = 'https://www.baidu.com/s?wd=';
+const BING_SITE_SEARCH = 'https://www.bing.com/search?q=';
 
 /** 为岗位生成外部经验搜索入口；搜索内容不属于本站核验信息。 */
 export function getResearchLinks(job: Pick<Job, 'organization' | 'title'>): ResearchLink[] {
@@ -24,8 +24,9 @@ export function getResearchLinks(job: Pick<Job, 'organization' | 'title'>): Rese
     return {
       label,
       query,
-      href: `${XIAOHONGSHU_SEARCH}${encodedQuery}&source=web_explore_feed`,
-      fallbackHref: `${BAIDU_SITE_SEARCH}${encodeURIComponent(`site:xiaohongshu.com ${query}`)}`,
+      // 小红书网页搜索目前会把 HTTPS 直链重定向到 HTTP，主入口改用站内限定搜索，避免点击后失效。
+      href: `${BING_SITE_SEARCH}${encodeURIComponent(`site:xiaohongshu.com ${query}`)}`,
+      directHref: `${XIAOHONGSHU_SEARCH}${encodedQuery}&source=web_explore_feed`,
     };
   });
 }

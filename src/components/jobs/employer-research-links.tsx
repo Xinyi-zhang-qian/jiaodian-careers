@@ -25,23 +25,23 @@ export default function EmployerResearchLinks({ job }: { job: Pick<Job, 'organiz
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-brand hover:border-brand hover:text-brand-dark"
           >
-            {link.label}
+            {link.label.replace('看', '搜索')}
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
         ))}
       </div>
       <div className="mt-3 border-t border-border pt-3 text-xs text-text-secondary">
-        <span>如果小红书网页版打不开，可用搜索引擎查找公开内容：</span>{' '}
+        <span>如果希望尝试小红书直达链接：</span>{' '}
         {links.map((link, index) => (
-          <span key={link.fallbackHref}>
+          <span key={link.directHref}>
             {index > 0 ? '、' : ''}
             <a
-              href={link.fallbackHref}
+              href={link.directHref}
               target="_blank"
               rel="noopener noreferrer"
               className="text-brand underline-offset-2 hover:underline"
             >
-              {link.label.replace('看', '备用查')}
+              {link.label}
             </a>
           </span>
         ))}

@@ -23,7 +23,7 @@
 - Web 页面：`/`、`/match`（第 3 轮新增）、`/jobs`、`/jobs/[id]`、`/directions`、`/favorites`、`/internships`、`/analysis`、`/market`、`/market/robotics`、`/404`。
 - npm 脚本：`dev`、`build`、`start`、`audit:jobs [--offline]`、`add:jobs <json> --batch <名称>`、`recheck:legacy [--offline] [--ids …] [--limit N]`、`extract:fields --scan|--apply <json> [--ids …] [--limit N]`（第 2 轮新增）、`refresh:sources [--ids …] [--limit N]`（第 2 轮新增）、`collect:robotics [--offline]`、`test`（聚合测试入口）。
 
-岗位详情页在来源链接前提供“申请前了解单位与岗位”入口，按“单位 + 岗位名称”生成三组小红书搜索词：待遇、考核与面试、工作体验。链接在新标签页打开，仅作为第三方经验参考；岗位状态、资格条件和报名要求仍以来源公告为准。
+岗位详情页在来源链接前提供“申请前了解单位与岗位”入口，按“单位 + 岗位名称”生成三组小红书搜索词：待遇、考核与面试、工作体验。主按钮通过站内限定搜索稳定检索小红书公开内容，另提供小红书直达链接供用户尝试；链接在新标签页打开，仅作为第三方经验参考，岗位状态、资格条件和报名要求仍以来源公告为准。
 
 # 3. 全局交互协议
 
