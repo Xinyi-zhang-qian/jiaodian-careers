@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Filter } from 'lucide-react';
-import { getJobs, getDistinctCities } from '@/lib/data';
+import { getJobs, getDistinctCities, normalizeCity } from '@/lib/data';
 import JobCard from '@/components/jobs/job-card';
 import { REGIONS, ORG_TYPES, JOB_TYPES, EDUCATION_LEVELS, JOB_STATUSES, DISCIPLINES, JOB_FUNCTIONS } from '@/lib/utils';
 
@@ -11,6 +11,12 @@ function JobsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [showFilters, setShowFilters] = useState(false);
+  const filterToggleRef = useRef<HTMLButtonElement>(null);
+
+  const closeFilters = () => {
+    setShowFilters(false);
+    requestAnimationFrame(() => filterToggleRef.current?.focus());
+  };
 
   const [filters, setFilters] = useState({
     q: searchParams.get('q') || '',
@@ -31,10 +37,10 @@ function JobsContent() {
   const [cities, setCities] = useState<string[]>([]);
 
   useEffect(() => {
-    if (filters.region) {
-      setCities(getDistinctCities(filters.region));
-    } else {
-      setCities([]);
+    const nextCities = filters.region ? getDistinctCities(filters.region) : [];
+    setCities(nextCities);
+    if (filters.city && !nextCities.includes(normalizeCity(filters.city))) {
+      setFilters((prev) => ({ ...prev, city: '', page: 1 }));
     }
   }, [filters.region]);
 
@@ -89,7 +95,10 @@ function JobsContent() {
       {/* Mobile filter toggle */}
       <div className="lg:hidden mb-4">
         <button
+          ref={filterToggleRef}
           onClick={() => setShowFilters(!showFilters)}
+          aria-expanded={showFilters}
+          aria-controls="job-filters"
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-surface text-text-secondary"
         >
           <Filter className="w-4 h-4" />
@@ -100,8 +109,8 @@ function JobsContent() {
 
       <div className="flex gap-6">
         {/* Filter Sidebar */}
-        <aside className={`lg:w-[260px] flex-shrink-0 ${showFilters ? 'block' : 'hidden lg:block'}`}>
-          <div className="sticky top-8 p-5 rounded-2xl border border-border bg-surface space-y-5">
+        <aside id="job-filters" className={`flex-shrink-0 ${showFilters ? 'fixed inset-0 z-30 overflow-y-auto bg-background p-4' : 'hidden'} lg:static lg:block lg:w-[260px] lg:overflow-visible lg:bg-transparent lg:p-0`}>
+          <div className="min-h-full p-5 rounded-2xl border border-border bg-surface space-y-5 lg:min-h-0 lg:sticky lg:top-8">
             <div className="flex items-center justify-between">
               <h3 className="font-medium text-text-primary">筛选</h3>
               {hasActiveFilters && (
@@ -111,9 +120,15 @@ function JobsContent() {
               )}
             </div>
 
+            <div className="flex gap-2 lg:hidden">
+              <button type="button" onClick={closeFilters} className="flex-1 rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white">查看结果</button>
+              <button type="button" onClick={clearFilters} className="rounded-lg border border-border px-3 py-2 text-sm text-text-secondary">重置</button>
+            </div>
+
             {/* Keyword */}
             <FilterGroup label="关键词">
               <input
+                aria-label="关键词"
                 type="text"
                 value={filters.q}
                 onChange={(e) => updateFilter('q', e.target.value)}
@@ -125,6 +140,7 @@ function JobsContent() {
             {/* Region */}
             <FilterGroup label="地区">
               <select
+                aria-label="地区"
                 value={filters.region}
                 onChange={(e) => updateFilter('region', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
@@ -140,6 +156,7 @@ function JobsContent() {
             {cities.length > 0 && (
               <FilterGroup label="城市">
                 <select
+                  aria-label="城市"
                   value={filters.city}
                   onChange={(e) => updateFilter('city', e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
@@ -153,6 +170,7 @@ function JobsContent() {
             {/* Org Type */}
             <FilterGroup label="单位类型">
               <select
+                aria-label="单位类型"
                 value={filters.org_type}
                 onChange={(e) => updateFilter('org_type', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
@@ -165,6 +183,7 @@ function JobsContent() {
             {/* Job Type */}
             <FilterGroup label="岗位类型">
               <select
+                aria-label="岗位类型"
                 value={filters.job_type}
                 onChange={(e) => updateFilter('job_type', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
@@ -177,6 +196,7 @@ function JobsContent() {
             {/* Job Function */}
             <FilterGroup label="岗位职能">
               <select
+                aria-label="岗位职能"
                 value={filters.job_function}
                 onChange={(e) => updateFilter('job_function', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
@@ -189,6 +209,7 @@ function JobsContent() {
             {/* Education */}
             <FilterGroup label="学历要求">
               <select
+                aria-label="学历要求"
                 value={filters.education}
                 onChange={(e) => updateFilter('education', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
@@ -201,6 +222,7 @@ function JobsContent() {
             {/* Primary Discipline */}
             <FilterGroup label="主学科">
               <select
+                aria-label="主学科"
                 value={filters.discipline}
                 onChange={(e) => updateFilter('discipline', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
@@ -213,6 +235,7 @@ function JobsContent() {
             {/* Secondary Discipline */}
             <FilterGroup label="第二学科／技能">
               <input
+                aria-label="第二学科或技能"
                 type="text"
                 value={filters.secondary_discipline}
                 onChange={(e) => updateFilter('secondary_discipline', e.target.value)}
@@ -224,6 +247,7 @@ function JobsContent() {
             {/* Status */}
             <FilterGroup label="招聘状态">
               <select
+                aria-label="招聘状态"
                 value={filters.status}
                 onChange={(e) => updateFilter('status', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
@@ -236,6 +260,7 @@ function JobsContent() {
             {/* Recently Added */}
             <FilterGroup label="新增时间">
               <select
+                aria-label="新增时间"
                 value={filters.recent_days}
                 onChange={(e) => updateFilter('recent_days', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
@@ -256,6 +281,7 @@ function JobsContent() {
               {filters.q && <span className="ml-2 text-sm text-brand">搜索：{filters.q}</span>}
             </div>
             <select
+              aria-label="排序方式"
               value={filters.sort}
               onChange={(e) => updateFilter('sort', e.target.value)}
               className="px-3 py-2 rounded-lg border border-border text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
@@ -267,7 +293,7 @@ function JobsContent() {
           </div>
 
           <div className="mb-4 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm leading-6 text-yellow-900">
-            当前列表公开全部 {total} 条当前有效岗位记录，并明确区分核验层级：“已核验（逐字段）”表示岗位信息已逐项对照原文；“已核验（来源）”表示已确认原公告中的单位与岗位名称；“已核验（关键字段）”表示岗位名称、单位、地区和来源链接已纳入核验索引，其他条件请以原页面为准。
+            当前列表公开检索结果，并把“核验层级”和“报名状态”分开显示。报名状态会按报名开始日、截止日和维护者复核结果实时判断；已截止、尚未开始或状态待核实的记录仍保留原文入口，但不代表当前可以投递。核验层级中，“已核验（逐字段）”表示岗位信息已逐项对照原文；“已核验（来源）”表示已确认原公告中的单位与岗位名称；“已核验（关键字段）”表示岗位名称、单位、地区和来源链接已纳入核验索引，其他条件请以原页面为准。
           </div>
 
           {jobs.length === 0 ? (
@@ -293,17 +319,17 @@ function JobsContent() {
               >
                 上一页
               </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+              {paginationItems(filters.page, totalPages).map((item, index) => item === '…' ? (
+                <span key={`${item}-${index}`} className="px-1 text-sm text-text-secondary">…</span>
+              ) : (
                 <button
-                  key={p}
-                  onClick={() => setPage(p)}
+                  key={item}
+                  onClick={() => setPage(item)}
                   className={`w-9 h-9 rounded-lg text-sm transition-colors ${
-                    p === filters.page
-                      ? 'bg-brand text-white'
-                      : 'border border-border hover:border-brand hover:text-brand'
+                    item === filters.page ? 'bg-brand text-white' : 'border border-border hover:border-brand hover:text-brand'
                   }`}
                 >
-                  {p}
+                  {item}
                 </button>
               ))}
               <button
@@ -328,6 +354,16 @@ function FilterGroup({ label, children }: { label: string; children: React.React
       {children}
     </div>
   );
+}
+
+function paginationItems(page: number, totalPages: number): Array<number | '…'> {
+  if (totalPages <= 5) return Array.from({ length: totalPages }, (_, index) => index + 1);
+  const items: Array<number | '…'> = [1];
+  if (page > 3) items.push('…');
+  for (let current = Math.max(2, page - 1); current <= Math.min(totalPages - 1, page + 1); current += 1) items.push(current);
+  if (page < totalPages - 2) items.push('…');
+  items.push(totalPages);
+  return items;
 }
 
 export default function JobsPage() {

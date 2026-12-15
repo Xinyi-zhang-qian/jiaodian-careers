@@ -25,6 +25,7 @@ npm ci
 npm run dev      # 开发服务器，http://localhost:3000
 npm run build    # 构建静态站点（prebuild 自动执行 offline 审计门禁）
 npm run test     # 聚合运行 scripts/tests/ 下全部断言脚本
+npm run maintain:jobs  # 按北京时间生成到期复核清单并刷新来源报告
 ```
 
 更新机器人市场样本时运行 `npm run collect:robotics`（离线重建用 `npm run collect:robotics:offline`），脚本会检查来源页面可访问性，按单位、岗位名称和城市去重，并生成页面数据以及 `public/data/` 下的 JSON、CSV。
@@ -55,9 +56,12 @@ npm run recheck:legacy
 npm run extract:fields -- --scan [--ids id1,id2] [--limit N]   # 抓取来源页，抽取候选条件字段与证据片段到 workspace/extract/（只读，不写库）
 npm run extract:fields -- --apply <确认json>                    # 把人工确认的字段与证据写入批次文件，末尾自动执行 offline 审计
 npm run refresh:sources [--ids id1,id2] [--limit N]             # 在线分类来源现状「现行有效/内容失配/来源过期」到 workspace/source-refresh/
+npm run maintain:jobs [-- --limit=40]                            # 按日期找出过期、临近截止、长期未复核记录并运行来源刷新
 ```
 
 scan 产出的候选字段供人工逐条确认后生成 apply 输入 JSON（记录 id → 字段值 + `_evidence` 证据片段，可选 `_level` 声明层级升级）；apply 逐条在线复核证据命中，未命中的记录整条拒绝、不做部分写入；「待核实」记录写入条件字段时自动升为「关键字段核验」。refresh:sources 的分类结果供后续处置（刷新来源或删除）参考，处置本身在批次文件中留痕。两类命令的本地产物均写入 `workspace/` 下，不入库。
+
+`.github/workflows/source-maintenance.yml` 会在工作日北京时间 09:00 自动运行 `maintain:jobs`，生成复核清单并刷新来源报告；也可以在 GitHub Actions 中手动触发。该流程只生成报告，不自动提交或推送代码，便于维护者复核后再更新数据。
 
 运行测试套件：
 

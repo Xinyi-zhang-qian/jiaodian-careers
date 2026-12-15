@@ -10,8 +10,16 @@ async function main() {
 const root = process.cwd();
 const outDir = join(root, 'out');
 
+const catalog = (await import('../../src/data/jobs')).default as { id: number; title: string; source_url: string; source_evidence?: string[] }[];
+const existingJobDirs = existsSync(join(outDir, 'jobs'))
+  ? readdirSync(join(outDir, 'jobs')).filter((name) => {
+    const p = join(outDir, 'jobs', name);
+    return statSync(p).isDirectory() && existsSync(join(p, 'index.html'));
+  })
+  : [];
+
 // out/ 缺失时先执行整库构建（保证测试自包含；构建含 prebuild 离线审计门禁）
-if (!existsSync(join(outDir, 'index.html'))) {
+if (!existsSync(join(outDir, 'index.html')) || existingJobDirs.length !== catalog.length) {
   console.log('out/ 不存在，先执行整库构建（npm run build）…');
   execSync('npm run build', { stdio: 'inherit' });
 }
@@ -22,7 +30,6 @@ ok(existsSync(join(outDir, 'jobs')), 'out/jobs/ 应存在');
 ok(existsSync(join(outDir, 'match', 'index.html')), 'out/match/ 应存在（岗位匹配页已导出，AC-20 构建期断言）；');
 
 // 详情页数量与 jobsCatalog 一致
-const catalog = (await import('../../src/data/jobs')).default as { id: number; title: string; source_url: string; source_evidence?: string[] }[];
 const jobDirs = readdirSync(join(outDir, 'jobs')).filter((name) => {
   const p = join(outDir, 'jobs', name);
   return statSync(p).isDirectory() && existsSync(join(p, 'index.html'));

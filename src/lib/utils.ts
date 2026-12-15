@@ -20,7 +20,7 @@ export const DISCIPLINES = [
 export const ORG_TYPES = ['高校', '科研院所', '企业', '事业单位', '其他'] as const;
 export const JOB_TYPES = ['科研', '教学', '教学科研', '工程', '产品', '政策研究', '产业研究', '编辑出版', '管理'] as const;
 export const EDUCATION_LEVELS = ['本科', '硕士', '博士'] as const;
-export const JOB_STATUSES = ['招聘中', '已截止', '状态待核实'] as const;
+export const JOB_STATUSES = ['招聘中', '尚未开始', '已截止', '状态待核实'] as const;
 
 // 岗位职能标签（平台分析标签，与公告原文分离）；扩充须经 ::design 更新契约 12。
 export const JOB_FUNCTIONS = ['项目管理','产品经理','AI伦理','算法','工程','数据','科研','编辑出版','综合管理','其他'] as const;

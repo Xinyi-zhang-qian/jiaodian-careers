@@ -13,6 +13,7 @@
     "recheck:legacy": "tsx scripts/recheck-legacy.ts",
     "extract:fields": "tsx scripts/extract-fields.ts",
     "refresh:sources": "tsx scripts/refresh-sources.ts",
+    "maintain:jobs": "tsx scripts/maintenance/check-due-sources.ts",
     "collect:robotics": "tsx scripts/collect-robotics-market.ts",
     "collect:robotics:offline": "tsx scripts/collect-robotics-market.ts --offline",
     "test": "tsx scripts/tests/run-all.ts"

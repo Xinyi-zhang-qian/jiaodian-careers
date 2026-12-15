@@ -21,6 +21,38 @@ export interface JobFilters {
   sort?: 'newest' | 'verified' | 'deadline';
 }
 
+export type ApplicationStatus = '招聘中' | '尚未开始' | '已截止' | '状态待核实';
+
+/** 搜索与匹配共用的文本归一化：忽略大小写、空白和常见全角差异。 */
+export function normalizeSearchText(value: string): string {
+  return value.normalize('NFKC').toLocaleLowerCase('zh-CN').replace(/\s+/g, ' ').trim();
+}
+
+/** 地区名称统一去掉“市”，避免“宁波”和“宁波市”被拆成两个城市。 */
+export function normalizeCity(value: string): string {
+  return normalizeSearchText(value).replace(/市$/, '');
+}
+
+const EDUCATION_RANK: Record<string, number> = { 本科: 1, 硕士: 2, 博士: 3 };
+
+/** 将公告学历文本转换为最低要求。无法判断时返回 null，保留未知而不擅自放宽。 */
+export function educationMinimum(value: string): number | null {
+  const text = normalizeSearchText(value);
+  if (!text) return null;
+  if (/博士/.test(text)) return EDUCATION_RANK.博士;
+  if (/硕士|研究生/.test(text)) return EDUCATION_RANK.硕士;
+  if (/本科|学士/.test(text)) return EDUCATION_RANK.本科;
+  if (/不限|不作要求/.test(text)) return 0;
+  return null;
+}
+
+export function educationMatches(value: string, selected: string): boolean {
+  const selectedRank = EDUCATION_RANK[selected];
+  if (!selectedRank) return false;
+  const minimum = educationMinimum(value);
+  return minimum !== null && minimum <= selectedRank;
+}
+
 // 对任意目录应用筛选与排序（不含分页）的纯函数；getJobs 在此之上做分页包装。
 // 抽为独立纯函数，便于对混合目录（含/不含 job_functions 字段）做单元测试。
 // today 仅供测试注入当前日期（「最近新增」按日历日计算 cutoff），缺省取系统今天。
@@ -33,10 +65,10 @@ export function filterJobs(jobs: Job[], filters: JobFilters = {}, today: Date = 
     result = result.filter(j => !['北京', '上海', '天津', '广东', '浙江', '江苏'].some((region) => j.province.includes(region)));
   }
 
-  if (filters.city) result = result.filter(j => j.city === filters.city);
+  if (filters.city) result = result.filter(j => normalizeCity(j.city) === normalizeCity(filters.city!));
   if (filters.org_type) result = result.filter(j => j.org_type === filters.org_type);
   if (filters.job_type) result = result.filter(j => j.job_type === filters.job_type);
-  if (filters.education) result = result.filter(j => j.education === filters.education);
+  if (filters.education) result = result.filter(j => educationMatches(j.education, filters.education!));
   if (filters.primary_discipline) result = result.filter(j => j.platform_disciplines.includes(filters.primary_discipline!));
   // 职能过滤：仅接受 JOB_FUNCTIONS 枚举值，空值与非枚举值视为未选择、不做过滤
   // （与 docs/interaction.md §6「非枚举值按无筛选处理」一致）；记录缺 job_functions 字段不命中。
@@ -45,14 +77,14 @@ export function filterJobs(jobs: Job[], filters: JobFilters = {}, today: Date = 
     result = result.filter(j => j.job_functions?.includes(jobFunction));
   }
   if (filters.secondary_discipline) {
-    const kw = filters.secondary_discipline.toLowerCase();
+    const kw = normalizeSearchText(filters.secondary_discipline);
     result = result.filter(j =>
-      j.platform_disciplines.some(d => d.toLowerCase().includes(kw)) ||
-      j.required_skills.some(s => s.toLowerCase().includes(kw)) ||
-      j.preferred_skills.some(s => s.toLowerCase().includes(kw))
+      j.platform_disciplines.some(d => normalizeSearchText(d).includes(kw)) ||
+      j.required_skills.some(s => normalizeSearchText(s).includes(kw)) ||
+      j.preferred_skills.some(s => normalizeSearchText(s).includes(kw))
     );
   }
-  if (filters.status) result = result.filter(j => j.status === filters.status);
+  if (filters.status) result = result.filter(j => applicationStatus(j, today) === filters.status);
   // 「最近新增」：按入库日期（fetched_at，YYYY-MM-DD）过滤最近 N 天内新增的记录；
   // 非正整数按无筛选处理，与岗位职能过滤的非枚举语义一致（docs/interaction.md §6）。
   const recentDays = parseInt(filters.recent_days || '', 10);
@@ -65,15 +97,12 @@ export function filterJobs(jobs: Job[], filters: JobFilters = {}, today: Date = 
     result = result.filter(j => j.fetched_at >= cutoffStr);
   }
   if (filters.keyword) {
-    const kw = filters.keyword.toLowerCase();
+    const kw = normalizeSearchText(filters.keyword);
     result = result.filter(j =>
-      j.title.toLowerCase().includes(kw) ||
-      j.organization.toLowerCase().includes(kw) ||
-      j.province.toLowerCase().includes(kw) ||
-      j.city.toLowerCase().includes(kw) ||
-      j.location.toLowerCase().includes(kw) ||
-      j.original_major_requirements.toLowerCase().includes(kw) ||
-      j.description.toLowerCase().includes(kw)
+      [j.title, j.organization, j.province, j.city, j.location,
+        j.original_major_requirements, j.description, ...j.required_skills,
+        ...j.preferred_skills, ...j.platform_disciplines]
+        .some(value => normalizeSearchText(value).includes(kw))
     );
   }
 
@@ -119,8 +148,12 @@ export function getJobCountByDiscipline(discipline: string): number {
   return allJobs.filter(j => j.platform_disciplines.includes(discipline)).length;
 }
 
+export function getAllJobs(): Job[] {
+  return [...allJobs];
+}
+
 export function getDistinctCities(province: string): string[] {
-  return [...new Set(allJobs.filter(j => j.province.includes(province) && j.city).map(j => j.city))].sort();
+  return [...new Set(allJobs.filter(j => j.province.includes(province) && j.city).map(j => normalizeCity(j.city)))].sort();
 }
 
 // —— 即将截止与报名窗口判定（纯函数，供列表页、详情页与测试复用） ——
@@ -139,6 +172,20 @@ export function deadlineDaysLeft(job: Job, today: Date = new Date()): number | n
   }
   const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.round((deadlineDate.getTime() - todayStart.getTime()) / 86400000);
+}
+
+/** 所有页面使用的报名状态。原始核验层级与当前报名状态保持独立。 */
+export function applicationStatus(job: Job, today: Date = new Date()): ApplicationStatus {
+  if (job.status === '已截止') return '已截止';
+  if (job.status === '状态待核实') return '状态待核实';
+  if (job.application_opens_at && /^\d{4}-\d{2}-\d{2}$/.test(job.application_opens_at)) {
+    const [year, month, day] = job.application_opens_at.split('-').map(Number);
+    const opens = new Date(year, month - 1, day);
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    if (opens > todayStart) return '尚未开始';
+  }
+  const days = deadlineDaysLeft(job, today);
+  return days !== null && days < 0 ? '已截止' : '招聘中';
 }
 
 // 「即将截止／报名已截止」徽标文案：仅 status 为「招聘中」时展示。

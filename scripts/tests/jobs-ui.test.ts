@@ -14,12 +14,15 @@ import {
   getJobs,
   deadlineDaysLeft,
   deadlineBadgeLabel,
+  applicationStatus,
+  educationMatches,
   hasConditionInfo,
   applicationWindow,
 } from '../../src/lib/data';
 import { JOB_FUNCTIONS } from '../../src/lib/utils';
 import jobsCatalog from '../../src/data/jobs';
 import type { Job } from '../../src/lib/types';
+import { getResearchLinks } from '../../src/lib/research-links';
 
 // —— 测试夹具 ————————————————————————————————————————————————
 
@@ -116,6 +119,30 @@ test('职能筛选与单位类型 AND 组合', () => {
 test('getJobs 对全量目录的职能过滤行为一致', () => {
   assert.equal(getJobs({}).total, jobsCatalog.length);
   assert.equal(getJobs({ job_function: '非枚举值' }).total, jobsCatalog.length);
+});
+
+test('学历筛选覆盖硕士及以上，但不把博士要求放宽为硕士', () => {
+  assert.equal(educationMatches('硕士及以上', '硕士'), true);
+  assert.equal(educationMatches('博士研究生', '硕士'), false);
+  assert.equal(educationMatches('博士研究生', '博士'), true);
+});
+
+test('城市筛选统一宁波与宁波市', () => {
+  const result = filterJobs([makeJob(4, { city: '宁波市' })], { city: '宁波' });
+  assert.deepEqual(result.map((job) => job.id), [4]);
+});
+
+test('过期招聘中记录的当前状态为已截止', () => {
+  assert.equal(applicationStatus(makeJob(5, { deadline: '2026-11-01' }), TODAY), '已截止');
+});
+
+test('状态筛选使用当前报名状态而不是旧的原始状态', () => {
+  const result = filterJobs([makeJob(7, { deadline: '2026-11-01' })], { status: '已截止' }, TODAY);
+  assert.deepEqual(result.map((job) => job.id), [7]);
+});
+
+test('报名开始日期未到时显示尚未开始', () => {
+  assert.equal(applicationStatus(makeJob(6, { application_opens_at: '2026-11-05' }), TODAY), '尚未开始');
 });
 
 // —— 最近新增筛选（按入库日期 fetched_at，今天注入为 TODAY） ———————————
@@ -371,6 +398,14 @@ test('JOB_FUNCTIONS 与职能枚举契约一致', () => {
     [...JOB_FUNCTIONS],
     ['项目管理', '产品经理', 'AI伦理', '算法', '工程', '数据', '科研', '编辑出版', '综合管理', '其他']
   );
+});
+
+test('岗位外部了解链接按单位和岗位生成小红书搜索词', () => {
+  const links = getResearchLinks({ organization: '测试单位', title: '翻译学教师岗' });
+  assert.equal(links.length, 3);
+  assert.ok(links[0].query.includes('测试单位 翻译学教师岗 待遇'));
+  assert.ok(links[0].href.startsWith('https://www.xiaohongshu.com/search_result?keyword='));
+  assert.ok(links.every((link) => link.href.includes(encodeURIComponent('测试单位'))));
 });
 
 // —— 汇总 ——————————————————————————————————————————————————

@@ -1,10 +1,11 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ExternalLink, MapPin, Building2, Calendar, GraduationCap, ArrowLeft } from 'lucide-react';
-import { getJob, getJobIds, deadlineBadgeLabel, hasConditionInfo, applicationWindow } from '@/lib/data';
+import { getJob, getJobIds, applicationStatus, deadlineBadgeLabel, hasConditionInfo, applicationWindow } from '@/lib/data';
 import { detailSections } from '@/lib/detail-sections';
 import { getListingKind } from '@/lib/utils';
 import FavoriteButton from '@/components/jobs/favorite-button';
+import EmployerResearchLinks from '@/components/jobs/employer-research-links';
 
 function verificationLabel(level: string) {
   if (level === '逐字段核验') return '已核验（逐字段）';
@@ -38,6 +39,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!job) notFound();
   const listingKind = getListingKind(job.title);
   const deadlineBadge = deadlineBadgeLabel(job);
+  const currentStatus = applicationStatus(job);
   // 「报名已截止」用中性灰徽标（docs/design.md §4 契约 19），与红色「即将截止」、
   // 既有状态徽标（bg-text-secondary/10）在视觉上区分。
   const isExpiredBadge = deadlineBadge === '报名已截止';
@@ -96,11 +98,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 {job.location || `${job.province} ${job.city}`}
               </span>}
               <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
-                job.status === '招聘中' ? 'bg-brand/10 text-brand-dark' :
-                job.status === '已截止' ? 'bg-text-secondary/10 text-text-secondary' :
+                currentStatus === '招聘中' ? 'bg-brand/10 text-brand-dark' :
+                currentStatus === '已截止' ? 'bg-text-secondary/10 text-text-secondary' :
+                currentStatus === '尚未开始' ? 'bg-blue-50 text-blue-700' :
                 'bg-yellow-100 text-yellow-700'
               }`}>
-                {job.status === '状态待核实' ? '状态以原文为准' : job.status}
+                {currentStatus === '状态待核实' ? '状态以原文为准' : currentStatus}
               </span>
             </div>
           </div>
@@ -263,6 +266,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               </div>
             </section>
           )}
+
+          <EmployerResearchLinks job={job} />
 
           {/* 原页核验锚点：source_evidence 逐条引号展示，供回源核对 */}
           {evidenceSection?.visible && (

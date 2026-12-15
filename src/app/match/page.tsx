@@ -4,7 +4,7 @@
 // 画像编辑 + 本地打分推荐（契约 20、21）：全部计算在浏览器本地完成，无网络请求。
 import { useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { getJobs } from '@/lib/data';
+import { getAllJobs } from '@/lib/data';
 import { REGIONS, ORG_TYPES } from '@/lib/utils';
 import { matchProfile } from '@/lib/match';
 import { useProfile } from '@/lib/use-profile';
@@ -19,7 +19,7 @@ export default function MatchPage() {
 
   // 输入即计算：画像或筛选变化时实时重算（纯本地）。
   const results = useMemo(() => {
-    const scored = matchProfile(profile, getJobs({ limit: 1000 }).jobs);
+    const scored = matchProfile(profile, getAllJobs());
     return scored.filter(({ job }) =>
       (!region || job.province.includes(region)) && (!orgType || job.org_type === orgType),
     );

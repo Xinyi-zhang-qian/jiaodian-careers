@@ -79,7 +79,7 @@ assert.ok(results.length >= 3, `至少 3 条命中（实际 ${results.length}）
 assert.ok(!results.some((r) => r.job.id === 4), '零命中岗位不应出现在推荐中');
 assert.equal(results[0].job.id, 1, '多维命中岗位应排名第一');
 assert.ok(results[0].score >= results[results.length - 1].score, '结果按得分降序');
-assert.ok(results[0].score === 100, `最高分应归一化为 100（实际 ${results[0].score}）`);
+assert.ok(results[0].score > 0 && results[0].score < 100, `固定权重分不应把弱信号归一化为 100（实际 ${results[0].score}）`);
 
 // 理由可读且引用画像条目与岗位字段
 const first = results.find((r) => r.job.id === 1)!;
@@ -97,6 +97,20 @@ assert.equal(cppJobs.length, 1, 'C++ 应按字面量命中而不抛异常');
 // 打分依据限定：岗位仅有未核验内容（description）不应命中
 const descOnly = matchProfile(PROFILE, [makeJob(11, { description: '需要 Python 与计算语言学背景' })]);
 assert.equal(descOnly.length, 0, '仅 description 含关键词不应命中（打分只用标签与已核验字段）');
+
+// 仅学历阶段一致时不进入主要推荐，避免把“硕士·测试专业甲”显示为强匹配。
+const educationOnly = matchProfile(
+  { education: [{ stage: '硕士', major: '测试专业甲' }], work: [], skills: [] },
+  [makeJob(12, { education: '硕士及以上' })],
+);
+assert.equal(educationOnly.length, 0, '仅学历一致不应进入主要推荐');
+
+// 过期记录保留在目录中，但不进入默认推荐。
+const expired = matchProfile(
+  { education: [], work: [], skills: ['Python'] },
+  [makeJob(13, { deadline: '2020-01-01', required_skills: ['Python'] })],
+);
+assert.equal(expired.length, 0, '过期岗位不应进入推荐');
 
 // 权重影响排序：把技能权重调 0 后，仅技能命中岗位排名应下降或掉出
 const skillOnly = matchProfile(PROFILE, [makeJob(2), makeJob(3, { title: '运营专员', job_functions: ['数据分析师'] as any })], { ...DEFAULT_WEIGHTS, skill: 0 });

@@ -16,19 +16,18 @@ const repoRoot = path.resolve(testDir, '../..');
 const tsxCli = path.join(repoRoot, 'node_modules/tsx/dist/cli.mjs');
 const existingIds = new Set(jobsCatalog.map((job) => job.id));
 
-// 一、jobsCatalog 完整性：总数 233、ID 唯一、层级分布 155/60/18（含过期岗位清理与 AI/项目管理/AI4S/编辑扩充批次）
-// 删除 19 条 JS 渲染壳/404/反爬且重新检索无现行可核验来源的记录，充实 107 条并升级层级，439/214/444 因来源可核验性回落调整，2016 状态改「已截止」）
+// 一、jobsCatalog 完整性：数量由当前聚合目录决定，检查 ID 唯一、层级覆盖完整与最近批次接入。
 {
-  strictEqual(jobsCatalog.length, 233, 'jobsCatalog 总数应为 233');
-  strictEqual(new Set(jobsCatalog.map((job) => job.id)).size, 233, 'id 应全目录唯一');
+  strictEqual(new Set(jobsCatalog.map((job) => job.id)).size, jobsCatalog.length, 'id 应全目录唯一');
   const countBy = (level: string) => jobsCatalog.filter((job) => job.verification_level === level).length;
-  strictEqual(countBy('逐字段核验'), 155, '逐字段核验应为 155 条');
-  strictEqual(countBy('来源核验'), 60, '来源核验应为 60 条');
-  strictEqual(countBy('关键字段核验'), 18, '关键字段核验应为 18 条');
+  strictEqual(countBy('逐字段核验') + countBy('来源核验') + countBy('关键字段核验'), jobsCatalog.length, '核验层级计数应覆盖全目录');
+  for (const id of [3475, 3476, 3477, 3478, 3479, 3480]) {
+    ok(existingIds.has(id), `语言与翻译批次应包含 ID ${id}`);
+  }
   console.log('通过：jobsCatalog 完整性');
 }
 
-// 二、audit:jobs:offline 通过：退出码 0 且输出 233 条与三级核验计数
+// 二、audit:jobs:offline 通过：退出码 0 且输出数量、层级计数与当前目录一致
 {
   const result = spawnSync(
     process.execPath,
@@ -36,10 +35,8 @@ const existingIds = new Set(jobsCatalog.map((job) => job.id));
     { encoding: 'utf8', cwd: repoRoot },
   );
   strictEqual(result.status, 0, `audit:jobs:offline 退出码应为 0；stderr：${result.stderr}`);
-  ok(
-    result.stdout.includes('Audited 233 public jobs (155 field-level, 60 source-level, 18 key-field)'),
-    `应输出 233 条与三级核验计数；stdout：${result.stdout}`,
-  );
+  const expected = `Audited ${jobsCatalog.length} public jobs (${jobsCatalog.filter((job) => job.verification_level === '逐字段核验').length} field-level, ${jobsCatalog.filter((job) => job.verification_level === '来源核验').length} source-level, ${jobsCatalog.filter((job) => job.verification_level === '关键字段核验').length} key-field)`;
+  ok(result.stdout.includes(expected), `应输出当前目录与三级核验计数；stdout：${result.stdout}`);
   console.log('通过：audit:jobs:offline');
 }
 

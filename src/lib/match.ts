@@ -3,6 +3,7 @@
 // 不使用任何推测内容（docs/design.md 契约 21）。权重集中定义于此，可调。
 import type { Job } from './types';
 import { DISCIPLINES } from './utils';
+import { applicationStatus, normalizeSearchText } from './data';
 
 export interface EducationEntry {
   stage: string;
@@ -49,7 +50,8 @@ const STAGE_ALIASES: Record<string, string[]> = {
 };
 
 function includesAny(haystack: string, needles: string[]): boolean {
-  return needles.some((needle) => needle && haystack.includes(needle));
+  const normalized = normalizeSearchText(haystack);
+  return needles.some((needle) => needle && normalized.includes(normalizeSearchText(needle)));
 }
 
 /** 专业/技能关键词在岗位方向标签上的契合判定：专业或技能名命中 DISCIPLINES 关键词 → 对应方向。 */
@@ -58,7 +60,7 @@ function matchedDisciplines(texts: string[], job: Job): string[] {
   for (const discipline of DISCIPLINES) {
     if (!job.platform_disciplines.includes(discipline.name)) continue;
     const keywordHit = texts.some((text) =>
-      discipline.keywords.some((keyword) => text.toLowerCase().includes(keyword.toLowerCase())),
+      discipline.keywords.some((keyword) => normalizeSearchText(text).includes(normalizeSearchText(keyword))),
     );
     if (keywordHit) hits.add(discipline.name);
   }
@@ -73,69 +75,81 @@ export function matchProfile(
   const results: MatchResult[] = [];
 
   for (const job of jobs) {
+    // 推荐只面向当前有报名依据的记录；过期、尚未开始和状态待核实项仍可在岗位页检索。
+    if (applicationStatus(job) !== '招聘中') continue;
     const reasons: string[] = [];
     let raw = 0;
+    let hasStrongMatch = false;
 
     // 教育经历：专业名命中专业要求原文；阶段与岗位学历字段对照加权。
-    for (const entry of profile.education) {
+    const educationEntries = [...new Map(profile.education.map((entry) => [
+      `${entry.stage}|${normalizeSearchText(entry.major)}`, entry,
+    ])).values()];
+    for (const entry of educationEntries) {
       const major = entry.major.trim();
       if (!major) continue;
-      if (job.original_major_requirements.includes(major)) {
+      if (normalizeSearchText(job.original_major_requirements).includes(normalizeSearchText(major))) {
         raw += weights.education;
         reasons.push(`${entry.stage}·${major} ↔ 专业要求原文`);
+        hasStrongMatch = true;
       } else {
-        // 专业要求未直提时，若岗位学历字段与阶段对照且方向标签与专业契合，给方向契合分。
+        // 仅学历阶段一致属于弱信号，不足以进入主要推荐；保留理由供调用方需要时解释。
         const aliases = STAGE_ALIASES[entry.stage] ?? [entry.stage];
         if (job.education && includesAny(job.education, aliases)) {
-          raw += Math.round(weights.education / 2);
-          reasons.push(`${entry.stage}·${major} ↔ 学历要求（${job.education.slice(0, 20)}）`);
+          reasons.push(`${entry.stage}·${major} ↔ 学历要求（仅学历一致）`);
         }
       }
       const disciplineHits = matchedDisciplines([major], job);
       for (const name of disciplineHits) {
         raw += weights.discipline;
         reasons.push(`${entry.stage}·${major} ↔ 方向标签「${name}」`);
+        hasStrongMatch = true;
       }
     }
 
     // 工作经历：岗位名命中岗位标题或平台职能标签。
-    for (const entry of profile.work) {
+    const workEntries = [...new Map(profile.work.map((entry) => [normalizeSearchText(entry.title), entry])).values()];
+    for (const entry of workEntries) {
       const title = entry.title.trim();
       if (!title) continue;
-      if (job.title.includes(title)) {
+      if (normalizeSearchText(job.title).includes(normalizeSearchText(title))) {
         raw += weights.work;
         reasons.push(`工作经历·${title} ↔ 岗位标题`);
+        hasStrongMatch = true;
       } else if (job.job_functions?.includes(title)) {
         raw += weights.work;
         reasons.push(`工作经历·${title} ↔ 职能标签`);
+        hasStrongMatch = true;
       } else if (job.required_skills.some((skill) => skill.includes(title) || title.includes(skill))) {
         raw += Math.round(weights.work / 2);
         reasons.push(`工作经历·${title} ↔ 技能标签`);
+        hasStrongMatch = true;
       }
     }
 
     // 技能特长：与岗位技能标签双向包含匹配（字面量，不受正则特殊字符影响）。
-    for (const skill of profile.skills) {
+    const skills = [...new Map(profile.skills
+      .map((skill) => [normalizeSearchText(skill), skill.trim()] as const)
+      .filter(([normalized]) => Boolean(normalized))).values()];
+    for (const skill of skills) {
       const name = skill.trim();
-      if (!name) continue;
-      if (job.required_skills.some((s) => s.includes(name) || name.includes(s))) {
+      const normalizedName = normalizeSearchText(name);
+      if (job.required_skills.some((s) => normalizeSearchText(s).includes(normalizedName) || normalizedName.includes(normalizeSearchText(s)))) {
         raw += weights.skill;
         reasons.push(`技能 ${name} ↔ 岗位技能标签`);
-      } else if (job.preferred_skills.some((s) => s.includes(name) || name.includes(s))) {
+        hasStrongMatch = true;
+      } else if (job.preferred_skills.some((s) => normalizeSearchText(s).includes(normalizedName) || normalizedName.includes(normalizeSearchText(s)))) {
         raw += Math.round(weights.skill / 2);
         reasons.push(`技能 ${name} ↔ 优先条件`);
+        hasStrongMatch = true;
       }
     }
 
-    if (reasons.length === 0) continue; // 零命中岗位不进推荐
-    results.push({ job, score: raw, reasons });
+    if (!hasStrongMatch) continue; // 仅学历一致或零命中岗位不进入主要推荐
+    results.push({ job, score: Math.min(100, raw), reasons: [...new Set(reasons)] });
   }
 
-  // 归一化到 0–100：最高分岗位为 100，其余按比例。
-  const maxRaw = Math.max(...results.map((r) => r.score), 1);
-  for (const result of results) {
-    result.score = Math.round((result.score / maxRaw) * 100);
-  }
+  // 分数直接对应固定权重，避免把单一弱信号按最高结果换算成 100 分。
   results.sort((a, b) => b.score - a.score || a.job.id - b.job.id);
   return results;
 }

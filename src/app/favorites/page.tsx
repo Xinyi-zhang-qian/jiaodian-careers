@@ -6,7 +6,7 @@ import JobCard from '@/components/jobs/job-card';
 import { useFavorites } from '@/lib/use-favorites';
 
 export default function FavoritesPage() {
-  const { favorites } = useFavorites();
+  const { favorites, storageAvailable } = useFavorites();
   const [jobs, setJobs] = useState<any[]>([]);
 
   useEffect(() => {
@@ -17,6 +17,12 @@ export default function FavoritesPage() {
   return (
     <div>
       <h1 className="text-[28px] font-semibold mb-6">收藏</h1>
+
+      {!storageAvailable && (
+        <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
+          浏览器未允许本地存储，收藏仅在当前页面暂存，刷新后可能丢失。
+        </div>
+      )}
 
       {jobs.length === 0 ? (
         <div className="py-16 text-center text-text-secondary">

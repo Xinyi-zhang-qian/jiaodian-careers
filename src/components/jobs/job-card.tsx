@@ -3,7 +3,7 @@ import { ExternalLink, Heart, MapPin, Building2, Calendar, Building } from 'luci
 import { Job } from '@/lib/types';
 import { useFavorites } from '@/lib/use-favorites';
 import { getListingKind } from '@/lib/utils';
-import { deadlineBadgeLabel, hasConditionInfo } from '@/lib/data';
+import { applicationStatus, deadlineBadgeLabel, hasConditionInfo } from '@/lib/data';
 
 function verificationLabel(level?: string) {
   if (level === '逐字段核验') return '已核验（逐字段）';
@@ -26,6 +26,7 @@ export default function JobCard({ job }: { job: Job }) {
   const favorited = isFavorited(job.id);
   const listingKind = getListingKind(job.title);
   const deadlineBadge = deadlineBadgeLabel(job);
+  const currentStatus = applicationStatus(job);
   // 「报名已截止」用中性灰徽标（docs/design.md §4 契约 19），与红色「即将截止」、
   // 既有灰色「已截止」状态徽标（bg-text-secondary/10）在视觉上区分。
   const isExpiredBadge = deadlineBadge === '报名已截止';
@@ -141,10 +142,13 @@ export default function JobCard({ job }: { job: Job }) {
           {job.deadline && (
             <span className="text-accent">截止 {new Date(job.deadline).toLocaleDateString('zh-CN')}</span>
           )}
-          {job.status === '已截止' && (
+          {currentStatus === '已截止' && (
             <span className="px-2 py-0.5 rounded bg-text-secondary/10 text-text-secondary">已截止</span>
           )}
-          {job.status === '状态待核实' && (
+          {currentStatus === '尚未开始' && (
+            <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700">尚未开始</span>
+          )}
+          {currentStatus === '状态待核实' && (
             <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700">状态以原文为准</span>
           )}
           <a
