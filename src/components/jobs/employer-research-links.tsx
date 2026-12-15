@@ -30,6 +30,22 @@ export default function EmployerResearchLinks({ job }: { job: Pick<Job, 'organiz
           </a>
         ))}
       </div>
+      <div className="mt-3 border-t border-border pt-3 text-xs text-text-secondary">
+        <span>如果小红书网页版打不开，可用搜索引擎查找公开内容：</span>{' '}
+        {links.map((link, index) => (
+          <span key={link.fallbackHref}>
+            {index > 0 ? '、' : ''}
+            <a
+              href={link.fallbackHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-brand underline-offset-2 hover:underline"
+            >
+              {link.label.replace('看', '备用查')}
+            </a>
+          </span>
+        ))}
+      </div>
     </section>
   );
 }

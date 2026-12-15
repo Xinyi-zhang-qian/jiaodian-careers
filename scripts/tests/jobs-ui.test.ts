@@ -405,6 +405,9 @@ test('岗位外部了解链接按单位和岗位生成小红书搜索词', () =>
   assert.equal(links.length, 3);
   assert.ok(links[0].query.includes('测试单位 翻译学教师岗 待遇'));
   assert.ok(links[0].href.startsWith('https://www.xiaohongshu.com/search_result?keyword='));
+  assert.ok(links[0].href.includes('&source=web_explore_feed'));
+  assert.ok(links[0].fallbackHref.startsWith('https://www.baidu.com/s?wd='));
+  assert.ok(links[0].fallbackHref.includes(encodeURIComponent('site:xiaohongshu.com')));
   assert.ok(links.every((link) => link.href.includes(encodeURIComponent('测试单位'))));
 });
 

@@ -4,9 +4,11 @@ export interface ResearchLink {
   label: string;
   query: string;
   href: string;
+  fallbackHref: string;
 }
 
 const XIAOHONGSHU_SEARCH = 'https://www.xiaohongshu.com/search_result?keyword=';
+const BAIDU_SITE_SEARCH = 'https://www.baidu.com/s?wd=';
 
 /** 为岗位生成外部经验搜索入口；搜索内容不属于本站核验信息。 */
 export function getResearchLinks(job: Pick<Job, 'organization' | 'title'>): ResearchLink[] {
@@ -18,6 +20,12 @@ export function getResearchLinks(job: Pick<Job, 'organization' | 'title'>): Rese
   ];
   return queries.map(({ label, suffix }) => {
     const query = `${base} ${suffix}`;
-    return { label, query, href: `${XIAOHONGSHU_SEARCH}${encodeURIComponent(query)}` };
+    const encodedQuery = encodeURIComponent(query);
+    return {
+      label,
+      query,
+      href: `${XIAOHONGSHU_SEARCH}${encodedQuery}&source=web_explore_feed`,
+      fallbackHref: `${BAIDU_SITE_SEARCH}${encodeURIComponent(`site:xiaohongshu.com ${query}`)}`,
+    };
   });
 }
