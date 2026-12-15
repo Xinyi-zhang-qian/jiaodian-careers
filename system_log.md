@@ -161,3 +161,7 @@
 ## [2026-12-15 21:58:31] ::push
 - 远程分支: main | 关系: 本地严格包含远程 | 推送: 已推送 1a3fa35adb28..3a7e97263ccf
 - 内容: 修复小红书搜索入口并增加备用检索；Render 自动构建（prebuild audit:jobs:offline 门禁）
+
+## [2026-12-15 22:07:24] ::push
+- 远程分支: main | 关系: 本地严格包含远程 | 推送: 已推送 f43907d0f43d..1644de01b4e5
+- 内容: 调整岗位经验检索为稳定入口；Render 自动构建（prebuild audit:jobs:offline 门禁）
