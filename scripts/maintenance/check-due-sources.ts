@@ -83,7 +83,8 @@ function timestamp(date: Date): string {
 
 function main() {
   const limitArg = process.argv.find((arg) => arg.startsWith('--limit='));
-  const limit = limitArg ? Math.max(0, Number(limitArg.slice('--limit='.length)) || DEFAULT_LIMIT) : DEFAULT_LIMIT;
+  const parsedLimit = limitArg ? Number(limitArg.slice('--limit='.length)) : DEFAULT_LIMIT;
+  const limit = Number.isFinite(parsedLimit) ? Math.max(0, parsedLimit) : DEFAULT_LIMIT;
   const due = selectDueSources(TODAY, limit);
   const outDir = path.resolve('workspace/maintenance');
   mkdirSync(outDir, { recursive: true });
