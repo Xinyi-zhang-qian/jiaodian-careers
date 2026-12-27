@@ -1,34 +1,44 @@
-# 当前计划 — 用户画像匹配推荐与详情页信息充实（第 3 轮）
+# 当前计划 — 第 4 轮：正式前后端架构重构、体验与风评跳转升级、京沪江浙人文交叉岗位增补及市场观察分析
 
-创建日期：2026-11-06
-状态：已批准并全部执行完毕（::ci 于 2026-11-11 通过）
+创建日期：2026-12-27
+状态：已批准（`/goal ::init` 全自动推进）
 
 ## 1. 核心功能
 
-（继承自需求 V4.0）新增岗位匹配推荐：用户在 /match 页输入不同阶段的专业、工作经历岗位、技能特长（三类条目可动态增删、本地保存），系统在浏览器本地按已核验信息打分排序并给出逐条匹配理由。详情页按字段存在性全量展示（16 条来源核验与 3 条关键字段的已提取字段变为可见），新增职能标签与招聘类型展示，并对 9 条稀疏记录补充提取。
+（继承自 `docs/requirements.md` V5.0）本轮交付四项核心能力：
+1. 清理仓库冗余残留（未使用默认 SVG、临时脚本、废弃托管配置、审查 HTML、过期 worktree），建立面向扩展的正式前后端分层架构（`src/domain/` 领域层、`src/repositories/` 仓储适配器层、`src/server/` 后端业务服务与 REST 路由、`server/index.ts` 独立可运行 API 服务、`src/services/career-client.ts` 双模式前端门面）。
+2. 专业化改造招聘前端体验与跳转链路：岗位列表新增快捷场景、已选条件胶囊、实时分面计数与即将截止筛选；岗位卡片突出薪资/单位性质/截止状态与快捷跳转；详情页新增页内锚点导览、复制链接、同单位与相似方向岗位推荐；按单位性质全面升级多平台**单位待遇与风评调研跳转中心**；优化首页热词与重点机会入口。
+3. 在市场观察（`/market` 与新增 `/market/roles`）发布**项目管理、产品经理、AI for Science**三类岗位深度需求分析，并与站内实时岗位计数和直达筛选联动。
+4. 多途径检索、核验并新增至少 40 条北京及江浙沪（上海、江苏、浙江）地区高校、新型研究机构、事业单位的哲学、交叉学科、基础文科、语言学岗位。
 
 ## 2. 接口与测试
 
-- 求职者接口：/match 页（画像三组编辑器 + 推荐列表 + 组合筛选 + 清空）；Header 导航新增「岗位匹配」；详情页条件信息区改版（字段存在性渲染）+ 职能标签 + 招聘类型徽标。
-- 维护者接口：无新命令（补提取用既有 extract:fields --scan/--apply）。
-- 拟新增测试（登记 docs/test.md）：match（打分排序、理由生成、画像存储 hook、空画像引导、未核验字段不参与打分）、detail-enrich（条件区块字段存在性渲染断言、职能标签/招聘类型渲染）、integration 扩展（/match 静态导出与详情页新区块抽查）。
+- 前端 Web 接口：`/`、`/jobs`、`/jobs/[id]`、`/market`、`/market/roles`（新增）。
+- 后端 REST API 接口：`npm run api` 启动 `server/index.ts`，暴露 `/api/v1/health`、`/api/v1/jobs`、`/api/v1/jobs/facets`、`/api/v1/jobs/:id`、`/api/v1/employers/:name`、`/api/v1/market/insights`、`POST /api/v1/match`。
+- 拟新增测试（全部登记 `docs/test.md` 并纳入 `npm run test`）：
+  - `scripts/tests/platform-arch.test.ts`：冗余清理断言、仓储与分面统计断言、REST API 全端点（含真实 HTTP 端口请求与 200/400/404/405 边界）断言。
+  - `scripts/tests/ux-reputation.test.ts`：多平台单位待遇风评分组链接（区分高校/科研院所/事业单位/企业）、`deadline_soon` 过滤与页面接线断言。
+  - `scripts/tests/market-insights.test.ts`：三类核心岗位需求分析数据完整性、来源 URL 合法性与实时站内计数一致性断言。
+  - `scripts/tests/data-acquisition-r4.test.ts`：新增批次 ≥40 条、四地覆盖、三类单位覆盖、四类人文交叉学科覆盖与唯一性断言。
+  - `scripts/tests/integration.test.ts` 扩展：新增 `/market/roles/index.html` 导出与全量详情页断言。
 
 ## 3. 模块划分
 
 | 模块 | 性质 | 模块文档 |
 | --- | --- | --- |
-| match | 新增（match-engine + match-ui 一个开发单元） | docs/modules/match_{design,interaction}.md |
-| detail-enrich | 执行（详情页改版 + 补提取） | docs/modules/detail-enrich_{design,interaction}.md |
+| `platform-arch` | 新增 + 清理 | `docs/modules/platform-arch_{design,interaction}.md` |
+| `ux-reputation` | 改造 | `docs/modules/ux-reputation_{design,interaction}.md` |
+| `market-insights` | 新增 + 改造 | `docs/modules/market-insights_{design,interaction}.md` |
+| `data-acquisition-r4` | 数据增补 | `docs/modules/data-acquisition-r4_{design,interaction}.md` |
 
-不动的模块：source-tools、data-refresh、site-shell（仅 Header 加一个链接）、robotics-market、legacy-cleanup。
-
-耦合关系：match 与 detail-enrich 文件不相交（match：src/lib/match.ts、src/lib/use-profile.ts、src/app/match/**、src/components/match/**；detail-enrich：src/app/jobs/[id]/page.tsx、批次文件），可并行。Header 链接由 match 模块顺带修改（src/components/layout/header.tsx 一行）。
+耦合与并行策略：`platform-arch` 先行落地领域层与仓储/服务基座，或者 4 模块在各自独立 git worktree（`dev/*`）中分工明确、互不冲突（`data-acquisition-r4` 只新增批次与注册 `index.ts`；`market-insights` 新增 `src/data/market-role-insights.ts` 与 `/market` 页面；`platform-arch` 新建 `domain/repositories/server/services/server` 并清理冗余；`ux-reputation` 改造 `research-links` 与页面组件）；`::mergelocal` 统一合并并处理共享文件（`package.json`、`docs/test.md`、`src/app/page.tsx`）并跑受影响测试。
 
 ## 4. 模块间接口与数据流（diff）
 
-- 画像：use-profile（localStorage `jiaodian-profile`）→ match-engine 纯函数打分 → /match 渲染。
-- 详情页：jobsCatalog 字段存在性 → 条件信息区/职能标签/招聘类型渲染。
-- 补提取：extract:fields --scan → 确认 → --apply 写批次 → 离线审计。
+- 新增领域契约：`src/domain/{types,taxonomy,repositories}.ts`，由 `src/lib/{types,utils}.ts` 兼容重导出。
+- 岗位查询扩展：`JobFilters` 增加 `deadline_soon?: boolean`；`StaticJobRepository` 产出 `JobFacets` 供 `/jobs` 与 `/api/v1/jobs/facets` 共用。
+- 单位调研扩展：`getEmployerResearchGroups(job)` 产出 4 组多平台链接，供 `EmployerResearchLinks` 与 `/api/v1/employers/:name` 共用。
+- 市场洞察扩展：`market-role-insights.ts` 经 `MarketService` 结合 `jobsCatalog` 产出实时 `MarketRoleInsightView[]`，供 `/market`、`/market/roles` 与 `/api/v1/market/insights` 共用。
 
 ## 5. 模块内数据流
 
@@ -37,21 +47,22 @@
 ## 修改清单
 
 ### 代码
-- `src/lib/match.ts`（新建：打分与理由纯函数）、`src/lib/use-profile.ts`（新建：画像 hook）
-- `src/app/match/page.tsx`、`src/components/match/*`（新建：画像编辑器与推荐列表）
-- `src/components/layout/header.tsx`：导航加「岗位匹配」
-- `src/app/jobs/[id]/page.tsx`：条件信息区改版、职能标签、招聘类型徽标
-- `src/data/jobs/`：稀疏记录补提取的批次修改（detail-enrich）
-- `scripts/tests/match.test.ts`（新建）、既有 integration 扩展
+- 清理删除：`public/{file,globe,next,vercel,window}.svg`、`scripts/tmp-{merge,verify}-acq.ts`、`.openai/hosting.json`、`docs/platform-review-2026-12-15.html`；`.gitignore` 追加 `招聘文件/`
+- 新增架构层：`src/domain/*`、`src/repositories/*`、`src/server/**/*`、`src/services/career-client.ts`、`server/index.ts`；`package.json` 新增 `api` 脚本
+- 体验与风评升级：`src/lib/research-links.ts`、`src/lib/data.ts`、`src/components/jobs/{employer-research-links,copy-link-button,job-card}.tsx`、`src/app/{page,jobs/page,jobs/[id]/page}.tsx`
+- 市场需求分析：`src/data/market-role-insights.ts`、`src/components/market/role-demand-cards.tsx`、`src/app/market/{page,roles/page}.tsx`
+- 岗位数据增补：`src/data/jobs/bj-yrd-humanities-2026-12.ts`、`src/data/jobs/index.ts`
+- 测试新增与更新：`scripts/tests/{platform-arch,ux-reputation,market-insights,data-acquisition-r4}.test.ts`、`scripts/tests/integration.test.ts`
 
 ### 文档
-- `docs/modules/match_*`、`docs/modules/detail-enrich_*`（本轮建立）
-- `docs/test.md`：新增登记与结果
-- `README.md`：/match 功能说明
-- `docs/requirements.md`、`docs/design.md`、`docs/interaction.md`：本轮已更新（批准版）
+- `docs/requirements.md`（V5.0）、`docs/design.md`（V4.0）、`docs/interaction.md`（V4.0）
+- `docs/modules/{platform-arch,ux-reputation,market-insights,data-acquisition-r4}_{design,interaction}.md`
+- `docs/test.md`、`README.md`、`plans/current.md`、`plans/2026-11-06.md`
 
 ## Checklist
 
-- [x] match：匹配引擎（打分/理由/权重）+ /match 页（画像编辑器、推荐列表、组合筛选、清空）+ 本地持久化 + 模块测试（7 组断言）
-- [x] detail-enrich：详情页字段存在性渲染 + 职能标签与招聘类型 + 补提取（440 四字段、588 回升来源核验、其余放弃原因留痕）+ 审计通过
-- [x] 模块间级和整库级的整合测试
+- [ ] `platform-arch`：清理冗余文件与旧配置 + 落地领域层/仓储层/后端 REST API（`npm run api`）与前端双模式门面 + 模块测试
+- [ ] `ux-reputation`：升级岗位卡片/列表（快捷场景、激活胶囊、分面计数）/详情页（锚点导航、复制链接、相关推荐）/首页热词 + 多平台单位待遇与风评跳转中心 + 模块测试
+- [ ] `market-insights`：整理并上线项目管理、产品经理、AI for Science 深度需求分析（`/market` 与 `/market/roles`）+ 站内实时数据联动 + 模块测试
+- [ ] `data-acquisition-r4`：多途径采集并核验北京及江浙沪高校、新型研究机构、事业单位的哲学、交叉学科、基础文科、语言学岗位 ≥40 条 + 模块测试
+- [ ] 模块间级和整库级的整合测试
