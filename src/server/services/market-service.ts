@@ -46,7 +46,6 @@ function countFacets(values: string[], maxItems?: number): FacetItem[] {
 
 function jobMatchesRole(job: Job, insight: MarketRoleInsight): boolean {
   const rule = insight.matcher ?? DEFAULT_ROLE_MATCHERS[insight.id];
-  if (!rule) return false;
 
   if (rule.jobFunctions?.length && job.job_functions?.some((fn) => rule.jobFunctions!.includes(fn))) {
     return true;

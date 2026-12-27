@@ -41,15 +41,6 @@ const DEFAULT_ADAPTED_ROLE_INSIGHTS: MarketRoleInsight[] = MARKET_ROLE_INSIGHTS.
   })),
 }));
 
-let registeredRoleInsights: MarketRoleInsight[] = [...DEFAULT_ADAPTED_ROLE_INSIGHTS];
-
-/**
- * 允许测试或扩展模块覆盖默认角色需求分析数据。
- */
-export function registerDefaultMarketRoleInsights(insights: readonly MarketRoleInsight[]): void {
-  registeredRoleInsights = [...insights];
-}
-
 export interface StaticMarketRepositoryOptions {
   macroReport?: MarketMacroReport;
   roboticsDataset?: MarketRoboticsDataset;
@@ -76,7 +67,7 @@ export class StaticMarketRepository implements MarketRepository {
   }
 
   getRoleInsights(): MarketRoleInsight[] {
-    return [...(this.explicitRoleInsights ?? registeredRoleInsights)];
+    return [...(this.explicitRoleInsights ?? DEFAULT_ADAPTED_ROLE_INSIGHTS)];
   }
 }
 

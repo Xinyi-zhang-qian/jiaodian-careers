@@ -20,8 +20,8 @@ export default function CopyLinkButton() {
   };
 
   const handleCopy = async () => {
-    const url = typeof window !== 'undefined' ? window.location.href : '';
-    if (!url || typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+    const url = window.location.href;
+    if (!url || !navigator.clipboard?.writeText) {
       setStatus('fallback');
       scheduleReset(4000);
       return;

@@ -1,28 +1,13 @@
-import type { Job } from './types';
+import type { EmployerResearchGroup, EmployerResearchLink, Job } from '../domain/types';
+
+export type { EmployerResearchLink, EmployerResearchGroup };
+export type EmployerResearchGroupId = EmployerResearchGroup['id'];
 
 export interface ResearchLink {
   label: string;
   query: string;
   href: string;
   directHref: string;
-}
-
-export type EmployerResearchGroupId = 'compensation' | 'reputation' | 'interview' | 'background';
-
-export interface EmployerResearchLink {
-  platform: string;
-  label: string;
-  query: string;
-  href: string;
-  directHref?: string;
-  badge?: string;
-}
-
-export interface EmployerResearchGroup {
-  id: EmployerResearchGroupId;
-  title: string;
-  subtitle: string;
-  links: EmployerResearchLink[];
 }
 
 const XIAOHONGSHU_SEARCH = 'https://www.xiaohongshu.com/search_result?keyword=';
@@ -69,7 +54,7 @@ export function getEmployerResearchGroups(
 ): EmployerResearchGroup[] {
   const org = job.organization.trim();
   const title = job.title.trim();
-  const city = (job.city || '').trim();
+  const city = job.city.trim();
   const orgAndTitle = [org, title].filter(Boolean).join(' ');
   const orgWithCity = [org, city].filter(Boolean).join(' ');
 

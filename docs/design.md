@@ -45,7 +45,7 @@
 | 需求 §9 岗位展示与交互便利性优化 | ux-reputation | `/`、`/jobs`、`/jobs/[id]`（卡片/快捷筛选/锚点/相关推荐/单位待遇风评跳转中心） | AC-27、AC-28、AC-29 |
 | 需求 §10 北京与江浙沪人文交叉岗位增补（≥40 条） | data-acquisition-r4 | `src/data/jobs/` 新批次、`npm run audit:jobs` | AC-30 |
 | 需求 §11 市场观察三类岗位需求分析 | market-insights | `/market`、`/market/roles`、`/api/v1/market/insights` | AC-31 |
-| 既有：匹配、详情充实、数据管线、院校与收件箱 | match、detail-enrich、jobs-dataset、verification-pipeline、site-shell 等 | `/match`、`/colleges`、`/directions`、`/favorites`、`/internships`、`/analysis`、`/market/robotics`、维护脚本 | AC-1 ~ AC-23 |
+| 既有：匹配、详情充实、数据管线、院校与收件箱 | match、detail-enrich、jobs-dataset、verification-pipeline、site-shell 等 | `/match`、`/colleges`、`/colleges/[category]`、`/directions`、`/favorites`、`/internships`、`/analysis`、`/market/robotics`、维护脚本 | AC-1 ~ AC-23 |
 
 # 3. 总体架构
 
@@ -54,7 +54,7 @@
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
 │  1. 展示与交互层（Frontend UI — Next.js App Router + React + Tailwind） │
-│     src/app/**  src/components/{layout,jobs,match,market,employers}  │
+│     src/app/**  src/components/{layout,jobs,match,market}            │
 └───────────────────────────────┬──────────────────────────────────────┘
                                 │ 调用统一门面
 ┌───────────────────────────────▼──────────────────────────────────────┐
@@ -158,9 +158,9 @@ jiaodian-careers/
 
 关键数据链：
 
-1. **前端岗位检索与分面链**：`/jobs` 用户调整筛选或点击快捷标签 → `career-client` / `jobs-service` → `StaticJobRepository.search()` 返回 `{ items, total, page, totalPages, facets }` → 页面同步 URL、渲染已选条件胶囊、更新筛选计数与 `JobCard`。
-2. **岗位详情与单位调研链**：`/jobs/[id]` → `jobs-service.getJobDetail(id)` 聚合岗位主体 + `employers-service.getResearchGroups(job)`（按 `org_type` 生成四组多平台链接）+ `jobs-service.getRelatedJobs(job)`（同单位其他岗位 + 相似方向/职能岗位）→ 渲染锚点导航与完整详情。
-3. **市场需求分析联动链**：`/market` 与 `/market/roles` → `market-service.getRoleInsights()` 读取 `market-role-insights.ts` 并在实时目录上按职能与关键词统计当前在招数量、城市分布与代表岗位 → 渲染分析报告并提供一键直达 `/jobs` 筛选入口。
+1. **前端岗位检索与分面链**：静态导出页面通过同源纯函数 `src/lib/data.ts`（与后端仓储 `StaticJobRepository` 共用同一过滤逻辑）计算匹配结果与分面计数，`/jobs` 同步 URL、渲染已选条件胶囊、更新筛选计数与 `JobCard`；独立 API 模式与外部调用方经 `career-client` → `jobs-service` → `StaticJobRepository.search()` 返回 `{ items, total, page, totalPages, facets }`。
+2. **岗位详情与单位调研链**：静态详情页 `/jobs/[id]` 复用 `getJob`、`getEmployerResearchGroups` 与 `getRelatedJobs`；后端 API 经 `jobs-service.getJobDetail(id)` 与 `employers-service.getResearchGroups(job)` 复用同一 `getEmployerResearchGroups` 构建器，提供同口径数据。
+3. **市场需求分析联动链**：静态页面 `/market` 与 `/market/roles` 调用 `getMarketRoleInsights()`（纯函数 `computeMarketRoleInsights`），后端 API 经 `MarketService.getRoleInsights()` 通过 `StaticMarketRepository` 适配同一 `MARKET_ROLE_INSIGHTS` 知识库并在实时 `jobsCatalog` 上统计分布，两边均无硬编码站内计数。
 4. **独立后端 REST API 链**：外部客户端或 `api` 模式前端发起 `GET/POST /api/v1/*` → `server/http/router.ts` 解析参数与校验 → 调度对应 `server/services/*` → 包装 `{ ok, data, error, meta }` JSON 响应返回；非法参数或未命中 ID 返回结构化错误（400/404）。
 
 跨模块 DTO 清单：`Job`、`JobSearchQuery`、`JobFacets`、`PaginatedResult<Job>`、`JobDetailBundle`、`EmployerProfile`、`EmployerResearchGroup`、`MarketRoleInsightView`、`MatchResponse`、`ApiEnvelope<T>`。字段级定义归 `docs/modules/platform-arch_design.md` 与 `src/domain/types.ts`。

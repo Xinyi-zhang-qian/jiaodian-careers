@@ -12,15 +12,15 @@
 
 ### 构建产物与数据链一致性
 - 如何运行：`npm run test`（scripts/tests/integration.test.ts，out/ 缺失时自动先执行整库构建）
-- 测试内容：依据 docs/design.md §6 岗位目录链与岗位详情链，验证 out/ 下详情页数量与 jobsCatalog 条数一致，并抽样核对详情页 HTML 含岗位标题、来源链接与核验锚点片段，404 页存在（AC-2、AC-4 的构建期断言）。
+- 测试内容：依据 docs/design.md §6 岗位目录链、岗位详情链与 AC-31，验证 out/ 下详情页数量与 jobsCatalog 条数一致，验证 `/match` 与 `/market/roles` 静态页面均已导出，抽样核对详情页 HTML 含岗位标题、来源链接与核验锚点片段，且 404 页存在。
 
 ## 模块 data-foundation 测试
 ### jobsCatalog 完整性
 - 如何运行：`npm run test`（scripts/tests/data-foundation.test.ts）
-- 测试内容：依据 docs/modules/data-foundation_design.md §2 批次聚合结构与 §4 迁移验收断言 1，验证 `src/data/jobs/index.ts` 聚合出的 jobsCatalog 共 216 条、id 全目录唯一，核验层级分布为逐字段核验 172 条、来源核验 33 条、关键字段核验 11 条（12 批次；历轮处置与四批次并入后现行口径）。
+- 测试内容：依据 docs/modules/data-foundation_design.md §2 批次聚合结构，验证 `src/data/jobs/index.ts` 聚合出的 jobsCatalog 全目录 ID 唯一、三级核验层级计数覆盖全量目录（当前 284 条、18 批次：逐字段核验 196 条、来源核验 68 条、关键字段核验 20 条）并包含最新批次。
 ### audit:jobs:offline 通过
 - 如何运行：`npm run test`（scripts/tests/data-foundation.test.ts，内部以子进程运行 `npx tsx scripts/audit-verified-jobs.ts --offline`）
-- 测试内容：依据 docs/interaction.md §11 `audit:jobs:offline` 行与 docs/modules/data-foundation_interaction.md §2 规则全集，验证离线审计不发网络请求、退出码为 0，并输出 `Audited 216 public jobs (172 field-level, 33 source-level, 11 key-field)` 计数行。
+- 测试内容：依据 docs/interaction.md §11 `audit:jobs:offline` 行与 docs/modules/data-foundation_interaction.md §2 规则全集，验证离线审计不发网络请求、退出码为 0，且输出的岗位总数与三级核验计数与当前 `jobsCatalog` 一致。
 ### add:jobs 校验矩阵（validateJobRecord）
 - 如何运行：`npm run test`（scripts/tests/data-foundation.test.ts）
 - 测试内容：依据 docs/modules/data-foundation_interaction.md §3 validateJobRecord 规格，验证合法记录返回空错误列表；缺 source_title、缺 source_evidence、org_type/status 枚举外取值、published_at 非 YYYY-MM-DD、application_opens_at 晚于 deadline、job_functions 含枚举外取值、输入携带 id 字段七类非法输入各自被拒绝且错误信息含字段名；输入携带 Job 模式未知字段被拒绝。
@@ -65,19 +65,19 @@
 ### 补采批次 AI 伦理职能断言（腾讯华为）
 - 如何运行：`npx tsx scripts/tests/data-acquisition.test.ts`
 - 测试内容：依据模块交互文档 §2b 职能优先级要求，对 tencent-huawei-2026-11 批次逐条判定——凡标题或职责描述命中 AI 安全／大模型安全／AI 治理／AI 伦理类表述的记录，其 job_functions 必须含枚举值「AI伦理」，缺失即断言失败并输出违规记录 id；并断言批次整体至少有一条记录标注「AI伦理」（补采目标为补齐第 2 轮大厂批次五类职能中唯一缺失的 AI 伦理）。
-### 综合平台扩充批次 schema 自查（第 4 轮）
+### 综合平台扩充批次 schema 自查（综合平台扩充，2026-11）
 - 如何运行：`npx tsx scripts/tests/data-acquisition.test.ts`
 - 测试内容：依据 `docs/modules/data-acquisition_interaction.md` §2c 综合平台扩充批次规格，导入 comprehensive-2026-11 批次文件逐条校验——必填字段齐全、枚举合法（org_type/source_type/status/verification_level/job_functions）、日期字段为 YYYY-MM-DD、application_opens_at 不晚于 deadline、「待核实」记录不携带条件字段、「逐字段核验」记录 source_evidence ≥3 段且 source_url 为 HTTPS、is_demo 均为 false、city 无模糊表述、fetched_at 与 last_verified 均为 2026-11-11；任一违规输出逐条错误行并断言失败。
-### 综合平台扩充批次数量与 id 段断言（第 4 轮）
+### 综合平台扩充批次数量与 id 段断言（综合平台扩充，2026-11）
 - 如何运行：`npx tsx scripts/tests/data-acquisition.test.ts`
 - 测试内容：依据模块交互文档 §2c 数量要求，断言 comprehensive-2026-11 批次合计 ≥20 条；批次内 id 无重复、全部落在 3301 起的手工段，并与既有全部批次核对无 id 冲突；未达标即断言失败并输出实际数量。
-### 综合平台扩充批次分类断言（第 4 轮）
+### 综合平台扩充批次分类断言（综合平台扩充，2026-11）
 - 如何运行：`npx tsx scripts/tests/data-acquisition.test.ts`
 - 测试内容：依据模块交互文档 §2c 分类标注要求，对 comprehensive-2026-11 批次按类别统计并断言——platform_disciplines 含「哲学×社会科学」的记录 ≥4 条、platform_disciplines 含「人文社科×学术出版」且 job_functions 含「编辑出版」的记录 ≥4 条、org_type 为「事业单位」的记录 ≥3 条；任一类别不足即断言失败并输出实际条数。
-### 综合平台扩充批次报名未截止断言（第 4 轮）
+### 综合平台扩充批次报名未截止断言（综合平台扩充，2026-11）
 - 如何运行：`npx tsx scripts/tests/data-acquisition.test.ts`
 - 测试内容：依据模块交互文档 §2c 时效要求，对 comprehensive-2026-11 批次逐条断言——deadline 为空或 ≥2026-11-11（已截止公告不得录入）；deadline 为空的记录其 application_info 必须含「长期有效／招满为止」类原文说明，否则断言失败并输出违规记录 id。
-### 综合平台扩充批次详细字段断言（第 4 轮）
+### 综合平台扩充批次详细字段断言（综合平台扩充，2026-11）
 - 如何运行：`npx tsx scripts/tests/data-acquisition.test.ts`
 - 测试内容：依据模块交互文档 §2c 详细字段要求（用户特别要求每条尽量详细且可核验），对 comprehensive-2026-11 批次逐条断言——专业（original_major_requirements 或 platform_disciplines／required_skills）、学历（education）、薪资（salary）、职责（responsibilities）、申请方式（application_info）五类字段中至少三类有值，且每类有值字段在 source_evidence 中至少对应一段证据片段（以证据片段归一化后与字段文本重叠可辨认为准），不足三类或缺对应证据即断言失败并输出违规记录 id 与缺失类别。
 
@@ -326,6 +326,14 @@
 ### 单位风评、复制链接、卡片与三页面交互接线断言
 - 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
 - 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §7 与 `docs/interaction.md` §5–§7，对 `employer-research-links.tsx`、`copy-link-button.tsx`、`job-card.tsx`、`src/app/jobs/page.tsx`、`src/app/jobs/[id]/page.tsx` 与 `src/app/page.tsx` 源码进行结构断言，验证锚点导航、第三方参考声明、剪贴板复制与降级提示、卡片高亮与跳转入口、列表快捷场景与已选胶囊及计数、首页热词与市场观察三方向导流卡全部就位且不破坏既有契约。
+
+## 模块 微信线索解析与本地收件箱 测试
+### 招聘消息解析脚本与域名限制校验
+- 如何运行：`npx tsx scripts/tests/parse-shares.test.ts`
+- 测试内容：依据 `README.md`「整理微信群招聘线索」与 `scripts/lib/parse-shares.ts` 规格，验证固定规则文本解析、网页证据分离、日期冲突标注、限定允许 HTTPS 域名抓取、站内重复链接关联与本地草稿落盘行为。
+### 个人招聘收件箱局域网投稿与安全边界
+- 如何运行：`npx tsx scripts/tests/inbox.test.ts`
+- 测试内容：依据 `README.md`「从手机发到 Mac」与 `scripts/inbox/server.ts` 规格，验证收件箱投稿成功落盘、无效口令拒绝、字符数/条数/链接数上限拦截、五分钟内重复提交去重与本地文件隔离保护。
 
 ## 最近一轮结果
 

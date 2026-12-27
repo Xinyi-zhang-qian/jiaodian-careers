@@ -137,7 +137,7 @@ function parseJobQueryParams(
       };
     }
     const parsedLimit = Number(limitRaw.trim());
-    if (parsedLimit < 1 || parsedLimit > 100) {
+    if (parsedLimit > 100) {
       return {
         ok: false,
         response: errorResponse(400, 'E_BAD_REQUEST', '参数 limit 超出允许范围（1–100）。', { limit: parsedLimit }),

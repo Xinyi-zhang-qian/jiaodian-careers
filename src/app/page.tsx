@@ -52,9 +52,9 @@ export default function HomePage() {
   const { jobs } = getJobs({ limit: 6, sort: 'newest' });
   const publishedJobs = getJobs({ limit: 1000 }).jobs;
   const facets = getJobFacets(publishedJobs);
-  const fieldVerifiedCount = publishedJobs.filter((job) => job.verification_level === '逐字段核验').length;
-  const sourceVerifiedCount = publishedJobs.filter((job) => job.verification_level === '来源核验').length;
-  const keyFieldVerifiedCount = publishedJobs.filter((job) => job.verification_level === '关键字段核验').length;
+  const fieldVerifiedCount = facets.verificationLevels['逐字段核验'] ?? 0;
+  const sourceVerifiedCount = facets.verificationLevels['来源核验'] ?? 0;
+  const keyFieldVerifiedCount = facets.verificationLevels['关键字段核验'] ?? 0;
 
   // 跨学科职能入口：取全量记录后按平台职能标签本地统计（与 /jobs 的职能筛选同一语义）
   const functionEntries = getJobFunctionEntries(publishedJobs);

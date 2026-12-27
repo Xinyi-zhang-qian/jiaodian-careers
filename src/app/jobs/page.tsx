@@ -78,7 +78,7 @@ function buildQueryFromFilters(filters: FilterState): string {
   if (filters.status) params.set('status', filters.status);
   if (filters.recent_days) params.set('recent', filters.recent_days);
   if (filters.deadline_soon) params.set('deadline_soon', '1');
-  if (filters.sort && filters.sort !== 'newest') params.set('sort', filters.sort);
+  if (filters.sort !== 'newest') params.set('sort', filters.sort);
   if (filters.page > 1) params.set('page', String(filters.page));
   return params.toString();
 }

@@ -270,7 +270,7 @@ export function getRelatedJobs(job: Job, limit = 4, catalog: readonly Job[] = al
   const excludedIds = new Set<number>([job.id, ...sameOrgJobs.map((item) => item.id)]);
   const targetDisciplines = new Set(job.platform_disciplines);
   const targetFunctions = new Set(job.job_functions ?? []);
-  const targetCity = normalizeCity(job.city || '');
+  const targetCity = normalizeCity(job.city);
 
   const scored = catalog
     .filter((candidate) => !excludedIds.has(candidate.id))
@@ -282,7 +282,7 @@ export function getRelatedJobs(job: Job, limit = 4, catalog: readonly Job[] = al
       for (const fn of candidate.job_functions ?? []) {
         if (targetFunctions.has(fn)) score += 3;
       }
-      const candidateCity = normalizeCity(candidate.city || '');
+      const candidateCity = normalizeCity(candidate.city);
       if (targetCity && candidateCity && candidateCity === targetCity) {
         score += 2;
       }

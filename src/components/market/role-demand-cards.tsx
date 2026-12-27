@@ -4,7 +4,6 @@ import type { MarketRoleId, MarketRoleInsightView } from '@/data/market-role-ins
 
 interface RoleDemandCardsProps {
   roles: MarketRoleInsightView[];
-  compact?: boolean;
 }
 
 const ROLE_ACCENT_STYLES: Record<
@@ -28,14 +27,14 @@ const ROLE_ACCENT_STYLES: Record<
   },
 };
 
-export default function RoleDemandCards({ roles, compact = false }: RoleDemandCardsProps) {
+export default function RoleDemandCards({ roles }: RoleDemandCardsProps) {
   return (
     <div className="grid gap-5 lg:grid-cols-3">
       {roles.map((role) => {
         const style = ROLE_ACCENT_STYLES[role.id];
         const highlightKeywords = role.competencyPillars
           .flatMap((pillar) => pillar.keywords)
-          .slice(0, compact ? 4 : 6);
+          .slice(0, 6);
 
         return (
           <article
@@ -68,9 +67,7 @@ export default function RoleDemandCards({ roles, compact = false }: RoleDemandCa
                 趋势信号：{role.demandSignal}
               </div>
 
-              {!compact && (
-                <p className="mt-3 text-sm leading-6 text-text-secondary">{role.summary}</p>
-              )}
+              <p className="mt-3 text-sm leading-6 text-text-secondary">{role.summary}</p>
 
               <dl className="mt-4 space-y-2 rounded-xl border border-border-light bg-muted/70 p-3.5 text-xs leading-5">
                 <div className="flex items-start gap-2">

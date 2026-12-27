@@ -45,7 +45,7 @@
 | 控件 | 触发 | 期望输入 | 成功时的界面表现 | 非法输入/失败时的界面表现 |
 | --- | --- | --- | --- | --- |
 | 关键词搜索框 + 「搜索」按钮 | 提交表单 | 关键词/地区/城市组合 | 跳转 `/jobs?q=…&region=…&city=…` | 空提交跳转全量 `/jobs` |
-| 热门检索快选词（第 4 轮新增） | 点击 | 预设热词（哲学、语言学、AI for Science、项目管理、产品经理、博士后、事业单位、科研院所） | 一键跳转对应 `/jobs` 筛选 URL | 无 |
+| 热门检索快选词（第 4 轮新增） | 点击 | 预设热词（哲学、语言学、AI for Science、项目管理、产品经理、博士后、高校教师、事业单位） | 一键跳转对应 `/jobs` 筛选 URL | 无 |
 | 地区与城市按钮组 | 点击 | 单选/再点取消 | 高亮选中；选浙/苏展开城市按钮；切换地区清空城市 | 无 |
 | 重点机会快选条（第 4 轮新增） | 点击 | 「即将截止」「最近新增」「高校与科研」「事业单位」 | 跳转对应预设参数 `/jobs` 页 | 计数为 0 时仍可跳转并展示空态 |
 | 市场观察核心方向导流卡（第 4 轮新增） | 点击 | 项目管理 / 产品经理 / AI for Science | 跳转 `/market/roles#{roleId}` 深度分析对应区块 | 无 |
@@ -102,7 +102,7 @@
 | --- | --- | --- | --- | --- |
 | `/api/v1/health` | `GET` | 无 | `{ status: "ok", catalogCount, verifiedCounts, apiVersion: "v1" }` | 非 GET → `405 E_METHOD_NOT_ALLOWED` |
 | `/api/v1/jobs` | `GET` | 查询参数：`q, region, city, org_type, job_type, function, education, discipline, secondary_discipline, status, recent, deadline_soon, sort, page, limit, include_facets` | `{ items: Job[], total, page, limit, totalPages, facets?: JobFacets }` | `limit` 限制 1–100（越界返回 `400 E_BAD_REQUEST`）；非数字 `page`/`limit` 返回 `400`；非枚举筛选按无筛选处理 |
-| `/api/v1/jobs/facets` | `GET` | 同 `/api/v1/jobs` 的筛选参数（可选） | `JobFacets`（`regions`, `orgTypes`, `jobFunctions`, `disciplines`, `statuses`, `verificationLevels`, `deadlineSoonCount`, `recent30Count`） | 非 GET → `405` |
+| `/api/v1/jobs/facets` | `GET` | 同 `/api/v1/jobs` 的筛选参数（可选） | `JobFacets`（`total`, `regions`, `orgTypes`, `jobFunctions`, `disciplines`, `statuses`, `verificationLevels`, `deadlineSoonCount`, `recent30Count`） | 非 GET → `405` |
 | `/api/v1/jobs/:id` | `GET` | 路径参数 `id`（正整数） | `{ job: Job, researchGroups: EmployerResearchGroup[], sameOrgJobs: Job[], similarJobs: Job[] }` | 非正整数 `id` → `400 E_BAD_REQUEST`；查无记录 → `404 E_NOT_FOUND` |
 | `/api/v1/employers/:name` | `GET` | 路径参数 `name`（URL 编码单位名） | `{ name, orgType, jobCount, cities, jobs: Job[], researchGroups: EmployerResearchGroup[] }` | 空单位名 → `400`；站内无记录 → `404 E_NOT_FOUND` |
 | `/api/v1/market/insights` | `GET` | 无 | `{ updatedAt, macroReport, roles: MarketRoleInsightView[], roboticsSummary }` | 非 GET → `405` |
@@ -110,7 +110,7 @@
 
 # 11. 维护者命令行交互规格
 
-沿用既有 `audit:jobs`、`audit:jobs:offline`、`add:jobs`、`recheck:legacy`、`extract:fields`、`refresh:sources`、`maintain:jobs`、`collect:robotics`、`parse:jobs`、`inbox`、`build`、`dev`、`test` 规格，新增：
+沿用既有 `audit:jobs`、`audit:jobs:offline`、`add:jobs`、`recheck:legacy`、`extract:fields`、`refresh:sources`、`maintain:jobs`、`collect:robotics`、`collect:robotics:offline`、`parse:jobs`、`inbox`、`build`、`dev`、`start`、`test` 规格，新增：
 
 | 命令 | 输入 | 成功输出 | 失败表现 |
 | --- | --- | --- | --- |

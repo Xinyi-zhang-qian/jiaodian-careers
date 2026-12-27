@@ -195,3 +195,7 @@
 ## [2026-12-27 19:26:00] ::mergelocal（第 4 轮，四分支合并）
 - 合并分支: [dev/platform-arch, dev/market-insights, dev/data-acquisition-r4, dev/ux-reputation] | 冲突: 4 处（自动裁决 4 / 请示用户 0） | worktree 清理: 4 个（剩余 1） | 进入阶段: 代码检查
 - 冲突裁决与接线: docs/test.md 三处并集归位（四模块测试小节与最近结果全保留）；src/lib/data.ts 融合 domain 重导出与 getJobFacets/getRelatedJobs；StaticMarketRepository 默认接入 MARKET_ROLE_INSIGHTS（3 方向），StaticEmployerRepository 默认接入 getEmployerResearchGroups
+
+## [2026-12-27 19:35:00] ::lint（第 4 轮，普通模式）
+- 代码: 多余功能 3 | 旧代码 4 | 防御性 4 | 死代码 2 | 文档: 矛盾 3 | 冗余 0 | 残留 1 | 过时表述 2 | 命令一致性 0 | 文档同步 7 | 设计一致性 3 | 中断残留 0 | 子Agent: 派发2/成功2
+- 修复执行: 清理 employer-repository 148 行废弃旧实现与两处未用全局注册钩子、role-demand-cards 未用 compact 分支、research-links 重复类型定义改为领域重导出、market-service 与 router 不可达分支、copy-link-button/jobs/data/page 多余防御与重复过滤、批次头注释移除已删脚本引用；同步更新 docs/test.md（补齐 inbox 与 parse-shares 登记并刷新动态口径）、docs/design.md、docs/interaction.md、docs/requirements.md 与模块文档
