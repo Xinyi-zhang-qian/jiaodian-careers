@@ -247,6 +247,17 @@
 - 如何运行：`npm run test`（scripts/tests/match.test.ts）
 - 测试内容：依据模块设计文档 §3 权重集中定义，验证技能权重归零后仅技能命中的岗位不再居首（权重可调生效）。
 
+## 模块 data-acquisition-r4 测试
+### 新批次规模、ID 连续唯一与目录注册去重
+- 如何运行：`npx tsx scripts/tests/data-acquisition-r4.test.ts`
+- 测试内容：依据 `docs/modules/data-acquisition-r4_interaction.md` §2 预期输出与边界检查，验证 `src/data/jobs/bj-yrd-humanities-2026-12.ts` 导出记录数不少于 42 条，`id` 自 3481 起连续递增且批内无重复，已注册进 `src/data/jobs/index.ts`，且与既有 `jobsCatalog` 其他批次在 `id` 与 `(title, organization, source_url)` 上零重复。
+### 地域、单位类型与学科方向覆盖
+- 如何运行：`npx tsx scripts/tests/data-acquisition-r4.test.ts`
+- 测试内容：依据 `docs/modules/data-acquisition-r4_design.md` §1/§2 与 `docs/modules/data-acquisition-r4_interaction.md` §2，验证北京、上海、江苏、浙江四地均采用规范简称且各不少于 10 条（江苏与浙江各自覆盖不少于 2 个城市）；单位类型覆盖高校不少于 18 条、科研院所不少于 10 条、事业单位不少于 10 条；哲学、交叉学科、基础文科、语言学四大专业方向均有充分覆盖。
+### Schema、枚举、真实链接、时效与核验层级校验
+- 如何运行：`npx tsx scripts/tests/data-acquisition-r4.test.ts`
+- 测试内容：依据 `docs/modules/data-acquisition-r4_interaction.md` §2 与 `scripts/audit-verified-jobs.ts` 规则，逐条验证必填字段齐全、无 `vertexaisearch.cloud.google.com` 等中转重定向 URL、`org_type`/`source_type`/`status`/`verification_level`/`platform_disciplines`/`job_functions` 全部属于合法枚举、日期格式为合法 `YYYY-MM-DD` 且 `application_opens_at` 不晚于 `deadline`、`fetched_at` 与 `last_verified` 均为 `2026-12-27`、`is_demo` 为 `false`、`招聘中` 记录未在 `2026-12-27` 之前截止、无截止日期时 `application_info` 非空、`逐字段核验` 记录使用 HTTPS 且带至少 3 段证据，以及 `逐字段核验` 与 `来源核验` 合计不少于 30 条。
+
 ## 最近一轮结果
 
 - 2026-11-04 | 范围：模块 data-foundation | 通过 6/6（jobsCatalog 完整性、audit offline、add:jobs 校验矩阵、合法批次写入与 ID 自动分配、整批拒绝无写入、批次名校验）；worktree 内首轮以迁移后 200 条口径通过，::mergelocal 处置后按 194 条（58/51/85）期望复跑全部通过；类型检查 tsc --noEmit 无错误
@@ -284,3 +295,4 @@
 - 2026-11-11 | 范围：模块 detail-enrich | 通过 20/20（详情区块判定与改版断言）；补提取执行——440（中科院物理所 AI4S 中心）：补学历/薪资/申请方式/本站说明四字段（来源页原文证据，apply 在线复核命中），维持来源核验；588（清华 AIR）站点恢复可达、证据 4/4 命中，回升「来源核验」；放弃记录与原因——583（字节 seed 招聘页无标注字段可抽取）、584/585/604（飞书详情页静态内容仅标题）、401/439/476（GBK 编码站点工具链不可核验）、449/602/579-582（JS 渲染壳）；离线审计与 tsc 通过
 - 2026-11-11 | 范围：模块 match | 通过 7 组断言（打分排序与归一化、理由生成、空画像与零命中、正则字面量、打分依据限定、权重生效）；tsc --noEmit 无错误
 - 2026-11-11 | 范围：整库（::ci 第 3 轮）| 通过：npm run test 9/9 套件（新增 match、detail-enrich）；npm run build 成功（/match 页已导出）；npm run audit:jobs 在线审计 216 条全量回源命中（172/33/11；处置 1114 轮换锚点 1 处）；视觉验收 pass（/match 引导态、详情页充实渲染、13 张基础截图复拍）
+- 2026-12-27 | 范围：模块 data-acquisition-r4（分支 dev/data-acquisition-r4，worktree .worktrees/data-acquisition-r4）| 通过 6/6 组断言 / 失败 0（`npx tsx scripts/tests/data-acquisition-r4.test.ts`，校验 45 条新增记录 ID 3481–3525：北京 12、上海 11、江苏 11、浙江 11；高校 20、科研院所 13、事业单位 12；哲学、交叉学科、基础文科、语言学四大方向均覆盖且零重复）；`npm run audit:jobs:offline` 通过（全库 284 条，196 逐字段 / 68 来源 / 20 关键字段）；`npx tsc --noEmit` 通过（0 错误）；一次性在线回源复核脚本（`/tmp/verify_r4.ts`，与 `scripts/audit-verified-jobs.ts` 同口径，提交前已删除）对新批次 45/45 条全部回源命中（41 逐字段核验、4 来源核验、0 关键字段核验）
