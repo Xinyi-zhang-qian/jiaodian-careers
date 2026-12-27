@@ -247,6 +247,35 @@
 - 如何运行：`npm run test`（scripts/tests/match.test.ts）
 - 测试内容：依据模块设计文档 §3 权重集中定义，验证技能权重归零后仅技能命中的岗位不再居首（权重可调生效）。
 
+## 模块 platform-arch 测试
+### 仓库冗余清理与配置规范
+- 如何运行：`npx tsx scripts/tests/platform-arch.test.ts`
+- 测试内容：依据 docs/design.md 架构验收标准 AC-24 与 docs/modules/platform-arch_design.md §3 清理流，验证 `public/{file,globe,next,vercel,window}.svg`、`scripts/tmp-merge-acq.ts`、`scripts/tmp-verify-acq.ts`、`.openai/hosting.json`、`.openai/` 目录与 `docs/platform-review-2026-12-15.html` 均已删除，`.gitignore` 包含 `招聘文件/`，且 `package.json` 已登记 `api` 启动脚本。
+### 共享领域层与向后兼容导出
+- 如何运行：`npx tsx scripts/tests/platform-arch.test.ts`
+- 测试内容：依据 docs/design.md §4 契约 22 与 docs/modules/platform-arch_design.md §2，验证 `src/domain/taxonomy.ts` 与 `src/lib/utils.ts` 导出的常量和纯函数完全一致，`src/lib/data.ts` 仍保留既有导出与 `deadline_soon` 筛选兼容。
+### StaticJobRepository 检索、筛选与分页
+- 如何运行：`npx tsx scripts/tests/platform-arch.test.ts`
+- 测试内容：依据 docs/modules/platform-arch_interaction.md §2，验证 `StaticJobRepository.search` 支持地区、单位类型、职能、关键词、近期新增与 `deadline_soon`（仅保留状态「招聘中」且剩余 0–7 天的记录）组合筛选，支持 `newest`/`verified`/`deadline` 排序，并验证越界页码钳制与非枚举职能忽略行为。
+### StaticJobRepository 分面计数与相关岗位推荐
+- 如何运行：`npx tsx scripts/tests/platform-arch.test.ts`
+- 测试内容：依据 docs/modules/platform-arch_interaction.md §2，验证 `getFacets` 准确返回地区、单位类型、职能、学科、状态、核验层级以及 7 天内即将截止与近 30 天新增计数；验证 `findRelated` 返回的同单位岗位与相似岗位均排除当前岗位且两组之间不存在重复岗位 ID。
+### EmployerRepository 与 MarketRepository 聚合与挂接
+- 如何运行：`npx tsx scripts/tests/platform-arch.test.ts`
+- 测试内容：依据 docs/modules/platform-arch_interaction.md §3 与 §4，验证 `StaticEmployerRepository.findByName` 聚合单位岗位、城市与 4 组 HTTPS 外部调研链接且查无单位返回 null；验证 `MarketService.getRoleInsights` 支持注入角色需求分析并实时计算站内匹配岗位数、在招数与热门城市。
+### handleApiRequest 全部 7 个 REST 端点成功响应
+- 如何运行：`npx tsx scripts/tests/platform-arch.test.ts`
+- 测试内容：依据 docs/interaction.md §3、§10 与 docs/modules/platform-arch_interaction.md §6，验证 `handleApiRequest` 对 `GET /api/v1/health`、`GET /api/v1/jobs`（含 `include_facets=1` 与 `deadline_soon=1`）、`GET /api/v1/jobs/facets`、`GET /api/v1/jobs/:id`、`GET /api/v1/employers/:name`、`GET /api/v1/market/insights`、`POST /api/v1/match` 均返回 HTTP 200、CORS 响应头与规范 `{ ok: true, data, error: null, meta }` JSON 信封。
+### handleApiRequest 边界检查与错误处理（OPTIONS/400/404/405/500）
+- 如何运行：`npx tsx scripts/tests/platform-arch.test.ts`
+- 测试内容：依据 docs/interaction.md §3、§10 与 docs/modules/platform-arch_interaction.md §6，验证 `OPTIONS` 返回 204 预检响应；非法 `id`、越界 `limit`、非数字 `page`、非法 JSON 与缺 `profile` 返回 400 `E_BAD_REQUEST`；未知路径、查无岗位与查无单位返回 404 `E_NOT_FOUND`；错用 HTTP 方法返回 405 `E_METHOD_NOT_ALLOWED`；注入抛错服务时顶层捕获返回 500 `E_INTERNAL` 且不泄露内部堆栈。
+### 独立后端 HTTP 服务端到端请求与优雅关闭
+- 如何运行：`npx tsx scripts/tests/platform-arch.test.ts`
+- 测试内容：依据 docs/design.md 架构验收标准 AC-26、docs/interaction.md §10–§11 与 docs/modules/platform-arch_interaction.md §6，真实启动 `createApiServer` 监听本地临时空闲端口，使用 `fetch` 发起健康检查、岗位检索、画像匹配、预检与 404 请求验证端到端 HTTP 响应，随后正常关闭服务。
+### 前端统一数据门面 careerClient 双模式行为
+- 如何运行：`npx tsx scripts/tests/platform-arch.test.ts`
+- 测试内容：依据 docs/design.md §4 契约 24 与 docs/modules/platform-arch_interaction.md §7，验证 `careerClient` 同步与默认静态异步模式均直调本进程服务返回一致数据，且在配置 `apiBaseUrl` 并注入 `fetchImpl`（或指向临时本地服务）时通过 HTTP REST 接口完成请求并正确解包成功信封或抛出错误信封异常。
+
 ## 最近一轮结果
 
 - 2026-11-04 | 范围：模块 data-foundation | 通过 6/6（jobsCatalog 完整性、audit offline、add:jobs 校验矩阵、合法批次写入与 ID 自动分配、整批拒绝无写入、批次名校验）；worktree 内首轮以迁移后 200 条口径通过，::mergelocal 处置后按 194 条（58/51/85）期望复跑全部通过；类型检查 tsc --noEmit 无错误
@@ -284,3 +313,4 @@
 - 2026-11-11 | 范围：模块 detail-enrich | 通过 20/20（详情区块判定与改版断言）；补提取执行——440（中科院物理所 AI4S 中心）：补学历/薪资/申请方式/本站说明四字段（来源页原文证据，apply 在线复核命中），维持来源核验；588（清华 AIR）站点恢复可达、证据 4/4 命中，回升「来源核验」；放弃记录与原因——583（字节 seed 招聘页无标注字段可抽取）、584/585/604（飞书详情页静态内容仅标题）、401/439/476（GBK 编码站点工具链不可核验）、449/602/579-582（JS 渲染壳）；离线审计与 tsc 通过
 - 2026-11-11 | 范围：模块 match | 通过 7 组断言（打分排序与归一化、理由生成、空画像与零命中、正则字面量、打分依据限定、权重生效）；tsc --noEmit 无错误
 - 2026-11-11 | 范围：整库（::ci 第 3 轮）| 通过：npm run test 9/9 套件（新增 match、detail-enrich）；npm run build 成功（/match 页已导出）；npm run audit:jobs 在线审计 216 条全量回源命中（172/33/11；处置 1114 轮换锚点 1 处）；视觉验收 pass（/match 引导态、详情页充实渲染、13 张基础截图复拍）
+- 2026-12-27 | 范围：模块 platform-arch（分支 dev/platform-arch，worktree .worktrees/platform-arch）| 通过 9/9，失败 0 | 运行 `npx tsx scripts/tests/platform-arch.test.ts` 与 `npx tsc --noEmit` 全部通过，覆盖仓库冗余清理与 `.gitignore`/`package.json` 规范、共享领域层与 `src/lib/` 兼容重导出、`StaticJobRepository` 检索筛选分页分面与相关岗位推荐、`StaticEmployerRepository` 与 `MarketService` 聚合挂接、`handleApiRequest` 全部 7 个 REST 端点成功与 OPTIONS/400/404/405/500 边界、临时端口真实 HTTP 服务端到端 `fetch` 请求及 `careerClient` 静态/API 双模式调用。

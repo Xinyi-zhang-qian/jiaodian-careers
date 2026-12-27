@@ -50,3 +50,6 @@ local.md
 .worktrees/
 workspace/
 qna/
+
+# 本地原始招聘附件（仅本地留存，不纳入版本库）
+招聘文件/

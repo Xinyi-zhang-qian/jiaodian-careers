@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "api": "tsx server/index.ts",
     "prebuild": "npm run audit:jobs:offline",
     "build": "next build",
     "start": "next start",
