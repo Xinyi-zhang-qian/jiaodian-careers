@@ -2,178 +2,131 @@
 
 ## 用户交互设计说明书
 
-> 版本：V3.0（第 3 轮需求分析 ::design 更新）
-> 交互方式：求职者侧为 Web GUI（静态站点，浏览器访客直接操作页面）；维护者侧为 npm 脚本命令行（add:jobs、recheck:legacy、extract:fields、refresh:sources、test 等）。
+> 版本：V4.0（第 4 轮需求分析 `::design` 更新）
+> 交互方式：求职者侧为 Web GUI（默认静态导出运行，支持对接独立后端 API）；开发者与扩展集成侧为独立 Node REST API（`/api/v1/*`）；维护者侧为 npm 脚本命令行。
 
 # 1. 文档定位与边界
 
-本文档只回答四类问题：①用户与外部系统能与系统发生哪些交互；②每个交互的预期输入是什么、系统如何校验；③预期输出是什么、以什么形式呈现；④输入非法或对端失败时，交互双方各自看到什么。不写需求罗列（归 docs/requirements.md），不写模块划分与模块内部设计（归 docs/design.md 与 docs/modules/）。
+本文档定义全部用户侧交互（Web 页面逐控件与命令行逐脚本）以及前后端 REST API 交互线协议：每项交互写明预期输入、预期输出、边界检查与错误处理。不重复需求理由与模块内部实现（分别归 `docs/requirements.md`、`docs/design.md` 与 `docs/modules/`）。
 
 # 2. 交互面总览
 
 | 通道 | 形态 | 承载内容 | 协议约定 |
 | --- | --- | --- | --- |
-| Web 页面（求职者） | 静态 HTML + React 水合 | 岗位浏览、筛选、收藏、内容页 | URL 参数协议（§3）、localStorage 键（§3） |
-| npm 脚本（维护者） | 命令行 | 数据核验、增补录入、遗留复核、市场采集、构建部署 | 退出码与控制台输出（§11） |
-
-使用者等价关系：求职者只能经 Web 页面交互；维护者只能经命令行交互；两类使用者无重叠操作。
+| Web 页面（求职者） | 静态 HTML + React 水合 | 岗位检索与快捷筛选、详情锚点与风评调研、画像匹配、市场需求分析、院校与方向浏览 | URL 参数协议（§3）、localStorage 键（§3） |
+| REST API（独立后端服务） | HTTP + JSON（`npm run api`，默认 `http://127.0.0.1:3001`） | 岗位查询/分面/详情、单位聚合与风评链接、市场需求分析、画像匹配、健康检查 | 统一 JSON 信封与状态码（§3、§10） |
+| npm 脚本（维护者） | 命令行 | 数据核验、增补录入、字段提取、来源刷新、微信线索解析与收件箱、构建与测试 | 退出码与控制台输出（§11） |
 
 入口清单：
-
-- Web 页面：`/`、`/match`（第 3 轮新增）、`/jobs`、`/jobs/[id]`、`/directions`、`/favorites`、`/internships`、`/analysis`、`/market`、`/market/robotics`、`/404`。
-- npm 脚本：`dev`、`build`、`start`、`audit:jobs [--offline]`、`add:jobs <json> --batch <名称>`、`recheck:legacy [--offline] [--ids …] [--limit N]`、`extract:fields --scan|--apply <json> [--ids …] [--limit N]`（第 2 轮新增）、`refresh:sources [--ids …] [--limit N]`（第 2 轮新增）、`collect:robotics [--offline]`、`test`（聚合测试入口）。
-
-岗位详情页在来源链接前提供“申请前了解单位与岗位”入口，按“单位 + 岗位名称”生成三组小红书搜索词：待遇、考核与面试、工作体验。主按钮通过站内限定搜索稳定检索小红书公开内容，另提供小红书直达链接供用户尝试；链接在新标签页打开，仅作为第三方经验参考，岗位状态、资格条件和报名要求仍以来源公告为准。
+- Web 页面：`/`、`/match`、`/jobs`、`/jobs/[id]`、`/colleges`、`/colleges/[category]`、`/directions`、`/favorites`、`/internships`、`/analysis`、`/market`、`/market/roles`（第 4 轮新增）、`/market/robotics`、`/404`。
+- REST API：`GET /api/v1/health`、`GET /api/v1/jobs`、`GET /api/v1/jobs/facets`、`GET /api/v1/jobs/:id`、`GET /api/v1/employers/:name`、`GET /api/v1/market/insights`、`POST /api/v1/match`。
+- npm 脚本：`dev`、`api`（第 4 轮新增）、`build`、`start`、`audit:jobs [--offline]`、`add:jobs`、`recheck:legacy`、`extract:fields`、`refresh:sources`、`maintain:jobs`、`collect:robotics [--offline]`、`parse:jobs`、`inbox`、`test`。
 
 # 3. 全局交互协议
 
-- **URL 参数协议**（/jobs 页）：`q`（关键词）、`region`（地区）、`city`（城市）、`org_type`（单位类型）、`job_type`（岗位类型）、`education`（学历）、`discipline`（主学科）、`secondary_discipline`（第二学科/技能）、`function`（岗位职能，取职能枚举值）、`status`（招聘状态：招聘中/尚未开始/已截止/状态待核实）、`recent`（最近新增，取 7/30，表示入库时间在最近 7/30 天内）、`sort`（newest/verified/deadline，缺省 newest）、`page`（页码，缺省 1）。筛选变化经 `router.replace` 同步到 URL（`scroll: false`）；空值与缺省值不写入。城市比较统一去掉“市”，学历筛选按最低学历匹配“硕士及以上”等原文。
-- **收藏存储协议**：localStorage 键 `jiaodian-favorites`，JSON 数字数组；解析失败按空数组处理。
-- **画像存储协议**（第 3 轮新增）：localStorage 键 `jiaodian-profile`，结构 `{ education: [{ stage, major }], work: [{ title }], skills: [string] }`；解析失败按空画像处理；增删条目即写入并触发推荐重算。
-- **核验徽标色彩协议**（★ 统一）：逐字段核验=绿、来源核验=蓝、关键字段核验=琥珀、待核实=黄；「即将截止」标识=红色强调，「报名已截止」标识=中性灰。全站一致。
-- **错误呈现形态**：静态站点无网络失败场景；非法详情 ID 渲染 404 页；筛选无结果渲染空态文案。
-- **外链行为**：全部来源链接 `target="_blank" rel="noopener noreferrer"`。
-- **通用行为**：无登录、无服务器表单、收藏为幂等切换。
-- **模块间交互线**：本项目模块间全部为进程内直接调用（docs/design.md §4 契约 9），不存在 HTTP、WebSocket、消息队列等模块间交互线，故本文档不设「模块间交互线协议」章；进程内的字段级接口契约归各模块 `docs/modules/{模块}_interaction.md`。
+- **URL 参数协议（`/jobs` 页）**：`q`、`region`、`city`、`org_type`、`job_type`、`education`、`discipline`、`secondary_discipline`、`function`、`status`、`recent`（7/30）、`deadline_soon`（`1`，第 4 轮新增：仅看 7 天内即将截止的在招岗位）、`sort`（`newest`/`verified`/`deadline`，缺省 `newest`）、`page`（缺省 `1`）。筛选变化经 `router.replace` 同步到 URL（`scroll: false`）；空值与缺省值不写入。
+- **浏览器存储协议**：收藏键 `jiaodian-favorites`（数字数组）；画像键 `jiaodian-profile`（`{ education, work, skills }`）。解析失败自动回退为空值，不抛页面异常。
+- **REST API 统一返回信封（唯一权威定义）**：
+  - 成功响应（HTTP 200）：`{ "ok": true, "data": <业务载荷>, "error": null, "meta": { "timestamp": "<ISO8601>", "apiVersion": "v1" } }`
+  - 失败响应（HTTP 400/404/405/500）：`{ "ok": false, "data": null, "error": { "code": "<错误码>", "message": "<中文错误说明>", "details": <可选对象> }, "meta": { "timestamp": "<ISO8601>", "apiVersion": "v1" } }`
+  - 错误码表：`E_BAD_REQUEST`（400，参数或请求体格式非法）、`E_NOT_FOUND`（404，路由或岗位/单位不存在）、`E_METHOD_NOT_ALLOWED`（405，HTTP 方法不支持）、`E_INTERNAL`（500，服务内部异常）。
+- **核验徽标色彩协议**：逐字段核验=绿、来源核验=蓝、关键字段核验=琥珀、待核实=黄；「即将截止」=红色强调；「报名已截止」=中性灰；公开薪资=品牌深绿高亮胶囊。
+- **外链行为**：全部来源链接与外部风评跳转链接均使用 `target="_blank" rel="noopener noreferrer"`，并注明第三方参考性质。
 
 # 4. 全局框架（Header / Footer）
 
-- Header：品牌「交点 Careers」回首页；导航 7 链接——岗位匹配(/match)、探索岗位(/jobs)、方向分析(/analysis)、市场观察(/market)、实习岗位(/internships)、交叉方向(/directions)、收藏(/favorites)。移动端横向滚动。
-- Footer：标语与来源声明。无交互。
+- Header：品牌「交点 Careers」回首页；导航 8 链接——岗位匹配（`/match`）、探索岗位（`/jobs`）、江浙沪高校（`/colleges`）、方向分析（`/analysis`）、市场观察（`/market`）、实习岗位（`/internships`）、交叉方向（`/directions`）、收藏（`/favorites`）。移动端横向滚动。
+- Footer：品牌标语、数据核验原则与来源免责声明。
 
 # 5. 首页（/）
 
-初始化行为：静态生成；水合后读取最新 6 条岗位与统计。
+初始化行为：静态生成；读取最新岗位、全量核验统计、交叉方向计数、职能统计与三类重点方向市场观察入口。
 
 | 控件 | 触发 | 期望输入 | 成功时的界面表现 | 非法输入/失败时的界面表现 |
 | --- | --- | --- | --- | --- |
-| 关键词输入框 | 纯前端 | 任意文本 | 输入回显 | 空值提交则不带 q 参数 |
-| 「搜索」按钮 | 提交表单 | 关键词/地区/城市组合 | 跳转 `/jobs?q=…&region=…&city=…`（仅携带已填项） | 无 |
-| 地区按钮组（7 个） | 点击 | 单选/再点取消 | 选中高亮；选浙江/江苏展开城市按钮组 | 无 |
-| 城市按钮组（仅浙/苏） | 点击 | 单选/再点取消 | 选中高亮；切换地区清空城市 | 无 |
-| 核验摘要卡 | 纯展示 | — | 岗位总数 + 三级核验计数 | — |
-| 交叉方向卡片（≤6） | 点击 | — | 跳转 `/jobs?discipline={方向名}` | — |
-| 职能快捷入口 | 点击 | — | 跳转 `/jobs?function={职能名}`（展示项目管理、产品经理、AI 伦理等有岗位的职能） | 无岗位的职能不展示 |
-| 精选岗位 JobCard ×6 | 点击 | — | 跳转详情页 | — |
-| 「查看方向分析」按钮 | 点击 | — | 跳转 /analysis | — |
+| 关键词搜索框 + 「搜索」按钮 | 提交表单 | 关键词/地区/城市组合 | 跳转 `/jobs?q=…&region=…&city=…` | 空提交跳转全量 `/jobs` |
+| 热门检索快选词（第 4 轮新增） | 点击 | 预设热词（哲学、语言学、AI for Science、项目管理、产品经理、博士后、事业单位、科研院所） | 一键跳转对应 `/jobs` 筛选 URL | 无 |
+| 地区与城市按钮组 | 点击 | 单选/再点取消 | 高亮选中；选浙/苏展开城市按钮；切换地区清空城市 | 无 |
+| 重点机会快选条（第 4 轮新增） | 点击 | 「即将截止」「最近新增」「高校与科研」「事业单位」 | 跳转对应预设参数 `/jobs` 页 | 计数为 0 时仍可跳转并展示空态 |
+| 市场观察核心方向导流卡（第 4 轮新增） | 点击 | 项目管理 / 产品经理 / AI for Science | 跳转 `/market/roles#{roleId}` 深度分析对应区块 | 无 |
+| 江浙沪院校、方向分析、核验摘要、交叉方向、职能入口、精选岗位 | 点击 | — | 跳转对应详情或筛选页 | 无岗位方向/职能自动隐藏 |
 
-# 5a. 岗位匹配页（/match，第 3 轮新增）
+# 5a. 岗位匹配页（/match）
 
-初始化行为：从 localStorage 恢复画像 → 调用匹配引擎对全量目录打分 → 渲染编辑器与推荐列表；条目变化实时重算（纯本地，无网络请求）。
-
-| 控件 | 触发 | 期望输入 | 成功时的界面表现 | 非法输入/失败时的界面表现 |
-| --- | --- | --- | --- | --- |
-| 教育经历「添加」按钮 | 点击 | 阶段（下拉：本科/硕士/博士/自定义输入）+ 专业名称（文本） | 新条目入列表并持久化；推荐实时更新 | 专业名称为空 → 添加按钮禁用 |
-| 教育经历单条删除 | 点击 × | — | 条目移除；推荐实时更新 | 无 |
-| 工作经历「添加」按钮 | 点击 | 岗位名称（文本） | 同上 | 名称为空 → 禁用 |
-| 工作经历单条删除 | 点击 × | — | 条目移除 | 无 |
-| 技能特长「添加」按钮 | 点击 | 技能名称（文本） | 同上 | 名称为空 → 禁用 |
-| 技能特长单条删除 | 点击 × | — | 条目移除 | 无 |
-| 「清空画像」按钮 | 点击 | — | 清空确认后三组条目清空、推荐回引导态 | 无 |
-| 推荐列表 | 纯展示 | — | 仅从当前有报名依据的记录中按固定权重排序；专业原文、工作经验、技能或方向标签有实质命中时显示可核对理由。仅学历阶段一致不进入主要推荐，重复画像条目不重复加分，分数不再按最高结果换算为 100 | 空画像 → 引导文案（填写专业/经历/技能获得推荐） |
-| 组合筛选（地区/单位类型下拉） | 选择 | 枚举值 | 推荐列表在画像打分基础上按筛选收敛 | 非枚举值按无筛选处理 |
+沿用第 3 轮规格：教育经历（阶段+专业，可自定义阶段）、工作经历（岗位名）、技能特长三组动态增删与本地持久化，纯本地实时打分与可核对理由展示，支持地区与单位类型组合筛选与一键清空。
 
 # 6. 岗位列表页（/jobs）
 
-初始化行为：从 URL 恢复全部筛选（含 page、sort）；地区变化联动城市选项。
+初始化行为：从 URL 恢复全部筛选参数；调用统一数据门面计算匹配结果与各维度实时分面计数（facets）。
 
 | 控件 | 触发 | 期望输入 | 成功时的界面表现 | 非法输入/失败时的界面表现 |
 | --- | --- | --- | --- | --- |
-| 关键词输入框 | 输入即筛选 | 文本 | 实时过滤；URL 同步 `q` | 无 |
-| 地区下拉（全部+7 项） | 选择 | 枚举值 | 过滤；城市联动；URL 同步 | 非枚举值按无筛选处理 |
-| 城市下拉 | 选择 | 动态枚举 | 过滤；URL 同步 | 无 |
-| 单位类型下拉（5 项） | 选择 | 高校/科研院所/企业/事业单位/其他 | 过滤；URL 同步 | 同上 |
-| 岗位类型下拉（9 项） | 选择 | 科研/教学/教学科研/工程/产品/政策研究/产业研究/编辑出版/管理 | 过滤；URL 同步 | 同上 |
-| 岗位职能下拉 | 选择 | 职能枚举（项目管理/产品经理/AI伦理/算法/工程/数据/科研/编辑出版/综合管理/其他） | 按平台职能标签过滤；URL 同步 `function` | 非枚举值按无筛选处理 |
-| 学历下拉（3 项） | 选择 | 本科/硕士/博士 | 过滤；URL 同步 | 同上 |
-| 主学科下拉（11 项） | 选择 | DISCIPLINES 名称 | 过滤；URL 同步 | 同上 |
-| 第二学科/技能输入框 | 输入即筛选 | 文本 | 按方向标签/技能包含匹配 | 无 |
-| 招聘状态下拉（4 项） | 选择 | 招聘中/尚未开始/已截止/状态待核实 | 按报名开始日、截止日和维护者状态计算后过滤；URL 同步 | 同上 |
-| 新增时间下拉（最近新增，3 项） | 选择 | 全部/7/30 | 按入库日期过滤最近 7/30 天新增记录；URL 同步 `recent` | 非正整数按无筛选处理 |
-| 排序下拉（3 项） | 选择 | newest/verified/deadline | 重排；deadline 升序（null 殿后）；URL 同步 | 非法值回退 newest |
-| 「清除」按钮 | 点击 | — | 全部筛选重置 | 无 |
-| 分页控件 | 点击 | 页码 | 翻页；越界按钮禁用；URL 非法页码按 1 处理 | — |
-| JobCard 收藏按钮 | 点击 | — | 心形填充切换；localStorage 更新 | localStorage 不可用时静默失败 |
-| JobCard「即将截止」徽标 | 纯展示 | — | deadline 距今 ≤7 天且状态「招聘中」时，卡片显示红色「x 天后截止」徽标（当天为「今天截止」）；已截止、已过期、无 deadline 不显示 | 系统日期异常时按 deadline 原样显示 |
-| JobCard「报名已截止」徽标 | 纯展示 | — | deadline 早于当日且状态「招聘中」时，卡片显示中性灰「报名已截止」徽标；「已截止」状态与无 deadline 不显示（不与既有「已截止」状态徽标重复） | 同上 |
-| JobCard 条件信息提示 | 纯展示 | — | 原公告资格条件、学历、薪资、职责、报名方式任一存在时按字段渲染；全部为空时显示统一提示「条件信息请见来源公告」（仅一处） | 无 |
-| 移动端「筛选条件」按钮 | 点击 | — | 筛选面板独占视口；底部提供「查看结果」「重置」，关闭后焦点回到按钮 | 无 |
-
-列表顶部固定核验层级说明条（三级层级定义，文案与色彩协议一致）；无结果空态；有激活筛选时显示「搜索：{q}」。
+| 快捷场景标签栏（第 4 轮新增） | 点击 | 全部 / 正在招聘 / 即将截止 / 最近新增 / 高校与科研 / 事业单位 / 哲学与文科 / 语言学 | 一键设置对应筛选组合并高亮当前场景，分页重置为 1 | 再次点击已选中场景恢复全部 |
+| 已选条件胶囊条（第 4 轮新增） | 点击 `×` 或「清空全部」 | — | 单项移除对应筛选并刷新列表与 URL；无激活筛选时隐藏本条 | 无 |
+| 侧边栏筛选项（含实时计数，第 4 轮强化） | 输入/选择 | 关键词、地区、城市、单位类型、岗位类型、岗位职能、学历、主学科、第二学科/技能、招聘状态、新增时间、仅看即将截止 | 地区、单位类型与岗位职能选项附带当前目录计数；变更即过滤并同步 URL | 非枚举/非法值按无筛选处理 |
+| 排序与分页控件 | 选择/点击 | `newest`/`verified`/`deadline`；页码 | 重排或翻页；越界页码钳制为合法范围 | 非法排序回退 `newest`，非法页码按 `1` |
+| JobCard（第 4 轮专业升级） | 点击 | 标题、单位名、学科/职能标签、「看单位风评」、「查看原文」、收藏心形 | 醒目展示公开薪资、截止倒计时、单位性质与学历；点单位名跳转 `/jobs?q={单位}`；点学科/职能标签跳转对应筛选；点「看单位风评」直达 `/jobs/{id}#employer-research`；收藏同步 localStorage | localStorage 不可用时收藏静默回退 |
 
 # 7. 岗位详情页（/jobs/[id]）
 
-初始化行为：构建期静态生成；按 ID 查询，不存在时 404。
+初始化行为：构建期静态生成；按 ID 查询岗位、同单位其他岗位、相似方向/职能推荐岗位及按单位性质定制的多平台外部调研分组；ID 不存在渲染 404 页。
 
 | 控件/区块 | 触发 | 期望输入 | 成功时的界面表现 | 非法输入/失败时的界面表现 |
 | --- | --- | --- | --- | --- |
-| 「返回岗位列表」链接 | 点击 | — | 跳转 /jobs | 无 |
-| 核验层级提示条 | 纯展示 | — | 按 verification_level 渲染四种文案之一（色彩协议） | 无层级不渲染 |
-| 条件信息区块（第 3 轮改版） | 纯展示 | — | 按「字段存在性」渲染：凡记录拥有原公告资格条件/学历/经验/薪资即展示（区块标题按核验层级标注口径：逐字段=原公告资格条件、其余=已核验条件信息），长文本完整渲染；无任何条件字段不渲染该区块 | 字段缺失行不渲染、不编造 |
-| 职能标签区块（第 3 轮新增） | 纯展示 | — | job_functions 非空时渲染平台职能标签（与方向标签同区） | 空数组不渲染 |
-| 招聘类型标识（第 3 轮新增） | 纯展示 | — | recruit_type（校招/社招）在标题旁以既有徽标样式展示 | 缺省不渲染 |
-| 报名窗口区块 | 纯展示 | — | 有 `application_opens_at` 或 `deadline` 或 `application_info` 或公告级条目时展示：报名开始、报名截止、报名方式（application_info），原「截止日期」「申请方式与材料」独立区块并入本区块；事业单位公告随区块标注「事业单位公开招聘」 | 原文无时间信息则不显示时间行，不编造 |
-| 「即将截止」标识 | 纯展示 | — | deadline ≤7 天且招聘中：标题旁红色徽标 | 同列表页规则 |
-| 「报名已截止」标识 | 纯展示 | — | deadline 早于当日且状态「招聘中」：标题旁灰色徽标 | 同列表页规则 |
-| 「条件信息请见来源公告」提示条 | 纯展示 | — | 无任何条件字段（原公告资格条件、学历、薪资、职责、报名方式全空）时在正文顶部显示一次 | 任一条件字段存在则不显示 |
-| 公告级提示条 | 纯展示 | — | 公告/项目形态显示「本条是 XX 级线索」 | — |
-| 原页核验锚点列表 | 纯展示 | — | source_evidence 逐条引号展示 | 无证据不渲染 |
-| 「前往来源页面」按钮 | 点击 | — | 新标签页打开 source_url | URL 无效由浏览器处理 |
-| 收藏按钮（FavoriteButton 组件） | 点击 | — | 心形切换，文案「收藏/已收藏」，与列表页共用 localStorage 键 | localStorage 不可用时静默失败 |
-| 截止日期/信息卡 | 纯展示 | — | 学历/地点/类型/发布/截止/薪资逐行渲染 | 字段缺失不渲染对应行 |
+| 页内快捷锚点导航条（第 4 轮新增） | 点击 | 条件信息 / 岗位职责 / 报名窗口 / 单位待遇与风评 / 原页核验 / 相关岗位 | 平滑定位至页面对应区块，仅渲染当前岗位存在的区块锚点 | 区块不存在时自动不展示该锚点 |
+| 单位名与学科/职能标签（第 4 轮强化） | 点击 | — | 点击单位名跳 `/jobs?q={单位}`；点击学科/职能标签跳对应 `/jobs` 筛选列表 | 无 |
+| 核验层级条、条件信息区、职责区、优先条件区、本站说明区、报名窗口区、原页核验锚点 | 纯展示 | — | 沿用按字段存在性全量展示与长文本不截断规则 | 字段缺失行不渲染、不编造 |
+| 单位待遇与风评跳转中心（`#employer-research`，第 4 轮大幅升级） | 点击 | 外部平台跳转按钮 | 按单位性质分四组展示稳定 HTTPS 链接：①薪酬与待遇（知乎、小红书、职友集/看准）；②风评与在职体验（知乎评价、小红书体验、脉脉/高校青椒与科学网评价）；③面试与考核（小红书/知乎面经与考核）；④机构背景核验（单位官方招聘检索、企查查/天眼查公开主体核验）。附小红书直达备用链接与第三方参考声明 | 全部新标签页打开，不阻断主页面 |
+| 右侧吸顶摘要与操作卡（第 4 轮升级） | 点击 | 「前往来源页面」「收藏」「复制岗位链接」「查看该单位全部岗位」 | 主 CTA 新标签打开原公告；复制链接后按钮短时反馈「已复制链接」；展示公开薪资高亮、学历、地点、单位类型、发布/截止与倒计时 | 剪贴板 API 不可用时降级提示手动复制 |
+| 同单位其他岗位 & 相似方向推荐（`#related-jobs`，第 4 轮新增） | 点击 | 岗位卡链接 | 展示同单位其他在招岗位（最多 4 条）与同方向/同职能相似岗位（最多 4 条），点击跳转对应详情页 | 无相关岗位时不渲染对应子块 |
 
-# 8. 交叉方向页（/directions）与收藏页（/favorites）
+# 8. 市场观察页（/market）与核心方向需求分析页（/market/roles）
 
-- 交叉方向：11 张方向卡（主×次学科、典型岗位、关键词、计数或「暂无岗位」）；点击跳转 `/jobs?discipline={方向名}`。
-- 收藏页：读 localStorage 反查岗位；空态文案；非空渲染 JobCard。localStorage 含已下架 ID 时静默跳过。
+初始化行为：静态生成；由 `MarketService` 将 `market-role-insights.ts` 与 `jobsCatalog` 实时统计聚合后渲染。
 
-# 9. 实习岗位页（/internships）
+| 控件/区块 | 触发 | 期望输入 | 成功时的界面表现 | 非法输入/失败时的界面表现 |
+| --- | --- | --- | --- | --- |
+| `/market` 三类核心岗位需求分析总览（第 4 轮新增） | 点击 | 项目管理 / 产品经理 / AI for Science 卡片与「查看深度需求分析」按钮 | 展示每个方向的核心趋势摘要、薪资与门槛口径、站内实时在招岗位数、热门城市与直达 `/jobs` 筛选按钮及 `/market/roles#{id}` 深度入口 | 某方向站内为 0 条时仍展示分析与市场参考链接 |
+| `/market/roles` 方向锚点切换与深度报告（第 4 轮新增） | 点击 | 顶部三方向快速切换锚点 + 每个方向的站内岗位跳转 + 外部权威报告链接 | 每个方向完整呈现：①市场趋势与需求画像；②四类用人单位（科技企业/新型研究机构/高校实验室/事业单位与国企）需求对比表；③核心能力模型与技能工具栈；④人文社科与交叉背景切入路径及作品集清单；⑤站内实时岗位分布与直达筛选；⑥公开报告来源链接 | 外链新标签打开；无输入错误场景 |
+| 既有宏观报告、机器人样本专题（`/market/robotics`）与平台通道 | 点击 | — | 沿用既有行为不变 | — |
 
-- 顶部 7 张方向导航卡（计数、锚点）；正文按方向分组渲染线索卡（标题、单位、地点、待遇、学历、批次、摘要、来源外链）；顶部固定「实习岗位正在逐条回源复核」说明条。
-- 失效线索已按复核结论移除，各方向计数如实反映当前数据。
+# 9. 其他 Web 页面
 
-# 10. 方向分析页（/analysis）与市场页（/market、/market/robotics）
+- `/colleges`、`/colleges/[category]`、`/directions`、`/favorites`、`/internships`、`/analysis`、`/404` 沿用既有交互规格，保持全部链接与筛选兼容。
 
-- 方向分析：7 方向锚点按钮；逐方向详述（聚焦、典型岗位、核心技能、作品集、信号、适配）；背景路线卡；机会样本分节（实习/博士后/企业岗位）带来源外链。无输入控件。
-- 市场观察：人才报告摘要、平台渠道说明、机器人专题入口。无输入控件。
-- 机器人样本专题：统计概览、方向份额条形、饼图（SVG）、方向薪资中位数表、城市/单位分布、岗位明细表、JSON/CSV 下载链接。无输入控件。
+# 10. 模块间交互线协议（独立后端 REST API）
+
+独立后端服务监听 `http://127.0.0.1:${PORT || 3001}`，全部响应返回 `Content-Type: application/json; charset=utf-8` 并携带 `Access-Control-Allow-Origin: *`，使用 §3 统一信封。
+
+| 端点 | 方法 | 预期输入 | 成功输出（`data` 字段） | 边界检查与错误处理 |
+| --- | --- | --- | --- | --- |
+| `/api/v1/health` | `GET` | 无 | `{ status: "ok", catalogCount, verifiedCounts, apiVersion: "v1" }` | 非 GET → `405 E_METHOD_NOT_ALLOWED` |
+| `/api/v1/jobs` | `GET` | 查询参数：`q, region, city, org_type, job_type, function, education, discipline, secondary_discipline, status, recent, deadline_soon, sort, page, limit, include_facets` | `{ items: Job[], total, page, limit, totalPages, facets?: JobFacets }` | `limit` 限制 1–100（越界返回 `400 E_BAD_REQUEST`）；非数字 `page`/`limit` 返回 `400`；非枚举筛选按无筛选处理 |
+| `/api/v1/jobs/facets` | `GET` | 同 `/api/v1/jobs` 的筛选参数（可选） | `JobFacets`（`regions`, `orgTypes`, `jobFunctions`, `disciplines`, `statuses`, `verificationLevels`, `deadlineSoonCount`, `recent30Count`） | 非 GET → `405` |
+| `/api/v1/jobs/:id` | `GET` | 路径参数 `id`（正整数） | `{ job: Job, researchGroups: EmployerResearchGroup[], sameOrgJobs: Job[], similarJobs: Job[] }` | 非正整数 `id` → `400 E_BAD_REQUEST`；查无记录 → `404 E_NOT_FOUND` |
+| `/api/v1/employers/:name` | `GET` | 路径参数 `name`（URL 编码单位名） | `{ name, orgType, jobCount, cities, jobs: Job[], researchGroups: EmployerResearchGroup[] }` | 空单位名 → `400`；站内无记录 → `404 E_NOT_FOUND` |
+| `/api/v1/market/insights` | `GET` | 无 | `{ updatedAt, macroReport, roles: MarketRoleInsightView[], roboticsSummary }` | 非 GET → `405` |
+| `/api/v1/match` | `POST` | JSON 请求体：`{ profile: UserProfile, filters?: { region?, org_type? } }` | `{ total, results: MatchResult[] }` | 非法 JSON 或缺少合法 `profile` 对象 → `400 E_BAD_REQUEST`；非 POST → `405` |
 
 # 11. 维护者命令行交互规格
 
+沿用既有 `audit:jobs`、`audit:jobs:offline`、`add:jobs`、`recheck:legacy`、`extract:fields`、`refresh:sources`、`maintain:jobs`、`collect:robotics`、`parse:jobs`、`inbox`、`build`、`dev`、`test` 规格，新增：
+
 | 命令 | 输入 | 成功输出 | 失败表现 |
 | --- | --- | --- | --- |
-| `npm run audit:jobs` | 无参数 | `Audited {N} public jobs ({x} field-level, {y} source-level, {z} key-field) against source pages.` | 逐条错误行到 stderr，退出码 1 |
-| `npm run audit:jobs:offline` | 无参数 | 同上，结尾 `(schema only)`，不发网络请求 | 同上（仅结构类错误） |
-| `npm run add:jobs -- <json路径> --batch <批次名>` | JSON 文件（记录数组）+ 批次名（kebab-case） | 逐条写入结果 + `Added {N} jobs to {批次文件}` + 自动执行的 offline 审计计数 | 校验失败逐条列出原因（缺证据字段、日期格式非法、职能/枚举非法等）并拒绝整批写入，退出码 1；批次名非法拒绝 |
-| `npm run recheck:legacy -- [--offline] [--ids id1,id2] [--limit N]` | 可选过滤参数 | 分类统计 + 报告路径 `workspace/legacy-recheck/report.md`；逐条标注可升级/需人工复核/建议下架 | 网络异常逐条记为「需人工复核（访问失败：原因）」，不中断整批；离线模式全量标「未核验」 |
-| `npm run extract:fields -- --scan [--ids id1,id2] [--limit N]`（第 2 轮新增） | 目标记录清单（缺省取全部无条件字段的记录） | 逐条抓取来源页，产出候选字段（学历/薪资/专业要求/职责/招聘人数/报名安排/联系方式）与证据片段位置到 `workspace/extract/candidates-{时间戳}.json`；控制台输出逐条抽取摘要 | 单条抓取失败记「无法访问」并继续；不写任何库文件 |
-| `npm run extract:fields -- --apply <确认json>`（第 2 轮新增） | 人工确认后的字段与证据 JSON（记录 id → 字段值 + 证据片段） | 逐条写入对应批次文件（同步更新 verification_level 与 last_verified），末尾自动执行离线审计并回显计数 | 记录 id 不存在或字段含证据未命中的片段 → 该条拒绝；批次文件写入后审计失败 → 退出码 1（文件已写，需人工修正） |
-| `npm run refresh:sources [--ids id1,id2] [--limit N]`（第 2 轮新增） | 目标记录清单（缺省取全部「状态待核实」与来源核验/关键字段记录） | 在线访问来源页并分类「现行有效/内容失配/来源过期」，逐条含原因；产出到 `workspace/source-refresh/report-{时间戳}.json` | 单条失败记「访问失败」并继续；不写库文件 |
-| `npm run test` | 无参数 | 聚合运行 `scripts/tests/` 全部断言脚本，输出各套件通过/失败 | 任一断言失败退出码 1 并列出失败断言 |
-| `npm run build` | 无参数 | 构建成功，产物 `out/` | prebuild 审计失败时构建中止 |
-| `npm run dev` | 无参数 | http://localhost:3000 | — |
-
-错误分类（audit:jobs，保持并在本轮扩展）：重复 ID、缺 verification_level、缺 source_title/source_evidence、待核实记录携带条件字段、逐字段核验非 HTTPS、含 demo 数据、来源 HTTP 非 200、来源标题/发布日期/证据片段未命中、fetch 异常、★ 报名窗口字段非法（application_opens_at/deadline 非 YYYY-MM-DD 或 opens 晚于 deadline）、★ job_functions 含枚举外值——全部行式输出。
+| `npm run api` | 可选环境变量 `PORT`（默认 `3001`）、`HOST`（默认 `127.0.0.1`） | 控制台打印 `Jiaodian Careers API listening on http://{host}:{port}` 与当前岗位目录总数，进入服务监听 | 端口被占用或绑定失败时向 stderr 打印原因并以退出码 1 退出 |
 
 # 12. 端到端交互序列
 
-求职者路径：首页输入关键词+选地区 → 搜索 → /jobs 带参筛选 →（★ 可经职能入口直达「产品经理」等岗位）→ 调整筛选/排序/翻页 → 详情页核对核验层级、报名窗口与原页锚点 → 前往来源确认 → 收藏 → /favorites 复查。
-
-维护者路径（★ 规范化后）：采集来源页并整理 JSON（含证据字段）→ `npm run add:jobs`（校验+自动 ID+写入批次+offline 审计）→ 本地提交 → `npm run audit:jobs`（在线回源）→ `::push` 推送 → Render 自动构建 → 站点更新。
-
-清理路径：`npm run recheck:legacy` → 阅读报告 → 确认处置 → 存活记录经 add:jobs 迁入、失效记录随遗留文件移除 → `npm run audit:jobs` 确认 → 提交。
+1. **求职者发现与决策链**：首页点热词「哲学」或「语言学」→ `/jobs` 通过快捷标签和实时计数二次收敛 → 在卡片上查看薪资/截止状态并点击「看单位风评」直达详情页 `#employer-research` → 查看知乎/小红书/青塔等平台待遇与风评 → 浏览页尾「同单位其他岗位」→ 点击「前往来源官网」投递并收藏。
+2. **求职者市场洞察链**：导航进 `/market` → 浏览项目管理/产品经理/AI for Science 概览 → 进入 `/market/roles` 细读四类单位要求与作品集清单 → 点击「查看站内该方向在招岗位」直达过滤后的 `/jobs`。
+3. **前后端分离 API 链**：开发者运行 `npm run api` → 请求 `GET /api/v1/health` 确认就绪 → 请求 `GET /api/v1/jobs?region=浙江&include_facets=1` 与 `GET /api/v1/jobs/:id` 获取完整结构化数据与单位风评跳转集。
 
 # 13. 交互验收口径
 
-1. /jobs 页 10 类筛选控件（含岗位职能）均生效且与 URL 参数一一对应；带参 URL 可复现筛选状态。
-2. 排序三选项行为：newest 按 published_at 降序、verified 按 last_verified 降序、deadline 按 deadline 升序（null 殿后）。
-3. 详情页按核验层级渲染提示条；「待核实」记录无任何条件字段区块。
-4. deadline ≤7 天且「招聘中」的岗位在列表卡片与详情页均出现「即将截止」标识；deadline 早于当日且「招聘中」显示灰色「报名已截止」，两者互斥；其余情形不出现截止标识。全部条件字段为空的记录仅显示一次「条件信息请见来源公告」。
-5. 事业单位公告级记录详情页展示报名窗口；原文无时间信息时不显示编造的时间。
-6. 收藏切换后刷新状态保持；列表与详情共享同一存储键。
-7. 全部来源外链新标签页打开且带 rel="noopener noreferrer"。
-8. `audit:jobs`（在线）通过输出各层级计数；任一证据未命中退出码 1。
-9. `add:jobs` 对缺证据、日期非法、枚举非法的记录整批拒绝且不产生半写入；合法批次写入后 offline 审计自动执行。
-10. `recheck:legacy` 产出 report.md 与 JSON 明细；网络失败不中断整批。
-11. `npm run test` 聚合全部断言脚本并以退出码反映结果。
-12. 不存在的详情 ID 返回 404 页。
+1. 既有交互验收口径 1–12 全部保持通过。
+2. `/jobs` 快捷场景标签、已选条件胶囊单项移除、`deadline_soon=1` 筛选与筛选器实时计数均工作正常且与 URL 双向同步。
+3. JobCard 突出薪资、单位性质、截止倒计时，支持点击单位名/学科/职能跳转筛选与直达详情页 `#employer-research`。
+4. 岗位详情页锚点导航、复制链接按钮、多平台分组单位待遇风评跳转中心（按 `org_type` 差异化呈现）、同单位及相似岗位推荐均正常渲染。
+5. `/market` 与 `/market/roles` 完整展示项目管理、产品经理与 AI for Science 三类需求分析，计数与直达 `/jobs` 筛选一致。
+6. 独立后端 REST API 七个端点全部按 §10 契约返回规范信封与状态码（200/400/404/405）。

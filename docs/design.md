@@ -2,289 +2,204 @@
 
 ## 软件总体设计说明书
 
-> 版本：V3.0（第 3 轮需求分析 ::design 更新）
-> 依据：docs/requirements.md V4.0（已批准）
+> 版本：V4.0（第 4 轮需求分析 `::design` 更新）
+> 依据：`docs/requirements.md` V5.0
 
-目标系统：面向人文、社会科学与理工科交叉人才的招聘信息静态网站。
+目标系统：面向人文、社会科学与理工科交叉人才的专业招聘信息与市场观察平台（支持静态导出部署与独立后端 API 服务双形态）。
 
 # 1. 文档范围与分工
 
-本文档描述项目整体设计：架构分层、核心架构决策与契约、模块清单、各模块的职责与边界、模块间如何协作与数据如何流动。本文档不写模块内部接口（函数签名、类成员、内部数据结构、子组件细节——归 docs/modules/{模块}_design.md 与 {模块}_interaction.md），不逐条定义交互行为（归 docs/interaction.md）。
+本文档描述项目整体设计：架构分层、核心架构决策与契约、模块清单、各模块的职责与边界、模块间如何协作与数据如何流动。本文档不写模块内部接口（函数签名、类成员、内部数据结构、子组件细节——归 `docs/modules/{模块}_design.md` 与 `{模块}_interaction.md`），不逐条定义交互行为（归 `docs/interaction.md`）。
 
 | 文档 | 管辖范围 |
 | --- | --- |
-| docs/requirements.md | 需求：系统要做什么、架构选择（用户决策层）与性能约束、验收口径 |
-| docs/design.md（本文档） | 整体设计：架构、契约、模块边界、模块间行为 |
-| docs/interaction.md | 交互定义：全部用户交互（逐页面/逐控件）与脚本命令交互 |
-| docs/modules/{模块}_design.md | 模块内部设计：内部结构、内部数据流、内部数据结构、内部状态机 |
-| docs/modules/{模块}_interaction.md | 模块逐接口交互规格（签名 + 输入/输出/边界检查/错误处理） |
-| docs/test.md | 全局测试注册表：全部测试条目（分节）与最近一轮结果 |
+| `docs/requirements.md` | 需求：系统要做什么、架构选择（用户决策层）与性能约束、验收口径 |
+| `docs/design.md`（本文档） | 整体设计：前后端分层架构、契约、模块边界、模块间行为与演进路线 |
+| `docs/interaction.md` | 交互定义：全部用户交互（逐页面/逐控件）、REST API 线协议与脚本命令交互 |
+| `docs/modules/{模块}_design.md` | 模块内部设计：内部结构、内部数据流、内部数据结构、内部状态机 |
+| `docs/modules/{模块}_interaction.md` | 模块逐接口交互规格（签名 + 输入/输出/边界检查/错误处理） |
+| `docs/test.md` | 全局测试注册表：全部测试条目（分节）与最近一轮结果 |
 
 # 2. 系统目标与核心抽象
 
-系统目标：把经来源核验的交叉学科招聘信息组织成可筛选、可追溯、可离线部署的静态站点；数据组织规范化，使岗位的持续增补、复核与下架成为可重复的流水线。
+系统目标：以专业招聘网站的领域分层方式，把经来源核验的交叉学科与人文社科招聘信息、单位待遇风评调研入口和核心方向市场需求分析组织成高可用、易检索、易扩展的全栈形态；默认保持纯静态导出与 Render 自动部署，同时提供独立运行的后端 REST API 能力，支持未来向数据库与全文搜索引擎演进。
 
-核心业务能力：规范化数据源管理、来源核验门禁、遗留数据复核清理、岗位目录筛选（含职能与截止时间维度）、岗位详情溯源展示、交叉方向归类、本地收藏、内容页展示、市场样本统计。
+核心业务能力：规范化数据源管理与核验门禁、前后端分层服务与 REST API、岗位多维筛选与实时分面计数、岗位详情锚点导览与相关岗位推荐、多平台单位待遇与风评调研跳转、个人画像本地/API 匹配推荐、项目管理/产品经理/AI for Science 市场需求观察、江浙沪院校与机器人市场专题、线索解析与本地收件箱。
 
 核心抽象（跨模块概念，唯一定义）：
 
-- **Job**：招聘记录。字段定义在 `src/lib/types.ts` 的 `Job` 接口（本轮扩展 `application_opens_at`、`job_functions`，见 §4 契约 11、12）。
-- **verification_level**：核验层级，四枚举「逐字段核验/来源核验/关键字段核验/待核实」，决定展示范围与提示文案。
-- **source_evidence**：原页核验锚点，字符串数组，校验脚本据此回源命中。
-- **批次（batch）**：规范数据源 `src/data/jobs/` 下的一个数据文件，代表一次采集或一个来源群的记录集合。
-- **ListingKind**：条目形态（具体岗位/招聘公告/招聘项目），由标题正则推导，只影响展示提示。
-- **Discipline / JobFunction**：两类平台标签——学科交叉方向（11 个）与岗位职能（项目管理、产品经理、AI 伦理等），均与公告原文严格分离。
-- **报名窗口**：`application_opens_at`（报名开始）+ `deadline`（报名/申请截止）+ `application_info`（报名方式）的组合概念。
-- **RoboticsMarketJob / Dataset**：市场样本及其数据集信封。
+- **Job**：招聘记录，定义于 `src/domain/types.ts`（`src/lib/types.ts` 兼容重导出）。
+- **JobFacets**：岗位分面统计集合（按地区、单位类型、岗位职能、主学科、当前报名状态、核验层级统计实时数量），供前端筛选项计数与后端 `/api/v1/jobs/facets` 复用。
+- **EmployerProfile & EmployerResearchGroup**：单位聚合视图与按单位性质定制的多平台外部调研分组（薪酬与待遇、风评与在职体验、面试与考核、机构背景核验）。
+- **MarketRoleInsight**：市场观察核心岗位需求分析实体，覆盖项目管理、产品经理、AI for Science 三个方向，关联站内实时岗位计数与筛选入口。
+- **Repository Ports（`JobRepository` / `EmployerRepository` / `MarketRepository`）**：仓储端口接口，解耦业务逻辑与底层存储介质。
+- **ApiEnvelope<T>**：后端 REST API 统一返回信封（字段与错误分类唯一定义于 `docs/interaction.md` §3）。
+- **verification_level / source_evidence / ListingKind / 报名窗口 / UserProfile / MatchResult**：沿用既有语义不变。
 
 需求—设计关联表：
 
-| 需求章节 | 模块 | 用户入口 | 验收条目 |
+| 需求章节 | 承载模块 | 用户入口（页面 / API / 脚本） | 验收条目 |
 | --- | --- | --- | --- |
-| 需求 §7 岗位目录与筛选（展示强化） | jobs-catalog | 页面 /jobs | AC-3、AC-6、AC-16 |
-| 需求 §8 岗位详情（信息充实） | jobs-catalog | 页面 /jobs/[id] | AC-2、AC-4、AC-7、AC-14 |
-| 需求 §9 岗位信息充实 | source-tools、data-refresh | 脚本 extract:fields | AC-14 |
-| 需求 §10 失效来源刷新与清理 | source-tools、data-refresh | 脚本 refresh:sources | AC-15 |
-| 需求 §11 信息源与提取流程优化 | source-tools | 脚本 extract:fields 两阶段 | AC-14 |
-| 需求 §12 信息展示优化 | jobs-catalog | 页面 /jobs、/jobs/[id] | AC-16 |
-| 需求 §13 三类单位岗位补充 | data-acquisition | 规范化增补流程 | AC-17 |
-| 需求 §13（大厂综合岗位，功能清单第 17 项） | data-acquisition | 规范化增补流程 | AC-18 |
-| 需求 §13（京沪事业单位加量，功能清单第 18 项） | data-acquisition | 规范化增补流程 | AC-19 |
-| 既有：内容页、市场、收藏、交叉方向 | site-shell、content-datasets、robotics-market | 对应页面与脚本 | AC-5、AC-8 |
-| 既有：核验管线与数据增补 | verification-pipeline、jobs-dataset | 脚本 audit:jobs、add:jobs | AC-1、AC-9 |
-| 既有：遗留复核与静态部署 | legacy-cleanup、site-shell | 脚本 recheck:legacy、render.yaml | AC-10、AC-13 |
+| 需求 §7 项目清理与仓库规范化 | platform-arch | 仓库结构与 `.gitignore` | AC-24 |
+| 需求 §8 正式前后端可扩展架构 | platform-arch | `npm run api`、`/api/v1/*`、`src/domain/`、`src/repositories/`、`src/server/`、`src/services/` | AC-25、AC-26 |
+| 需求 §9 岗位展示与交互便利性优化 | ux-reputation | `/`、`/jobs`、`/jobs/[id]`（卡片/快捷筛选/锚点/相关推荐/单位待遇风评跳转中心） | AC-27、AC-28、AC-29 |
+| 需求 §10 北京与江浙沪人文交叉岗位增补（≥40 条） | data-acquisition-r4 | `src/data/jobs/` 新批次、`npm run audit:jobs` | AC-30 |
+| 需求 §11 市场观察三类岗位需求分析 | market-insights | `/market`、`/market/roles`、`/api/v1/market/insights` | AC-31 |
+| 既有：匹配、详情充实、数据管线、院校与收件箱 | match、detail-enrich、jobs-dataset、verification-pipeline、site-shell 等 | `/match`、`/colleges`、`/directions`、`/favorites`、`/internships`、`/analysis`、`/market/robotics`、维护脚本 | AC-1 ~ AC-23 |
 
 # 3. 总体架构
 
-架构形态不变：单仓库静态站点。**构建期**（本地 Node.js）聚合规范数据源并预渲染；**运行期**（浏览器）纯客户端筛选/搜索/收藏，无后端请求。
+参考专业招聘网站（聚合检索 + 单位画像 + 市场洞察 + 数据采集审核管线）的分层实践，将系统划分为**五层架构**，并同时支持**静态导出模式（默认部署于 Render）**与**前后端分离 API 模式（独立运行 `server/index.ts`）**：
 
 ```text
-┌─ 构建期（Node.js）────────────────────────────────────────────┐
-│  src/data/jobs/*.ts（规范数据源，按批次）                       │
-│      │  index.ts 聚合 → jobsCatalog（唯一前台数据入口）         │
-│      ▼                                                        │
-│  scripts/audit-verified-jobs.ts ──失败 exit 1──✕（门禁）        │
-│      │ 通过（prebuild 跑 offline 模式）                        │
-│      ▼                                                        │
-│  next build（output: export）→ out/ ──► Render 静态托管         │
-└────────────────────────────────────────────────────────────────┘
-┌─ 维护期（命令行，新增）────────────────────────────────────────┐
-│  add:jobs（增补录入） audit:jobs（核验）── 读写 src/data/jobs/   │
-│  recheck:legacy（遗留复核）── 读写 workspace/legacy-recheck/     │
-└────────────────────────────────────────────────────────────────┘
-┌─ 运行期（浏览器）──────────────────────────────────────────────┐
-│  筛选/搜索：URL 参数 ↔ getJobs() 内存过滤（新增职能维度）        │
-│  收藏：localStorage('jiaodian-favorites')                      │
-└────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│  1. 展示与交互层（Frontend UI — Next.js App Router + React + Tailwind） │
+│     src/app/**  src/components/{layout,jobs,match,market,employers}  │
+└───────────────────────────────┬──────────────────────────────────────┘
+                                │ 调用统一门面
+┌───────────────────────────────▼──────────────────────────────────────┐
+│  2. 前端数据访问门面（Client Gateway — src/services/career-client.ts） │
+│     模式 A（默认 static）：直调领域服务（零网络延迟，兼容静态导出）     │
+│     模式 B（api）：经 HTTP 请求 NEXT_PUBLIC_API_BASE_URL (/api/v1/*)  │
+└───────────────┬──────────────────────────────────┬───────────────────┘
+                │ static                           │ HTTP REST JSON
+                ▼                                  ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│  3. 后端应用服务与 HTTP 路由层（Backend — src/server/ + server/）      │
+│     server/index.ts（Node HTTP 服务，npm run api，默认端口 3001）       │
+│     src/server/http/router.ts（路由/校验/CORS/统一信封与错误码）        │
+│     src/server/services/{jobs,employers,market,match}-service.ts     │
+└───────────────────────────────┬──────────────────────────────────────┘
+                                │ 依赖端口接口（Port）
+┌───────────────────────────────▼──────────────────────────────────────┐
+│  4. 领域层与仓储适配器层（Domain & Repositories）                      │
+│     src/domain/{types,taxonomy,repositories}.ts（纯模型与端口契约）    │
+│     src/repositories/{static-job,employer,market}-repository.ts      │
+│     （未来可无侵入新增 PostgresJobRepository / SearchEngineAdapter）    │
+└───────────────────────────────┬──────────────────────────────────────┘
+                                │ 读取规范数据
+┌───────────────────────────────▼──────────────────────────────────────┐
+│  5. 数据资产与采集核验管线（Data & Offline Pipeline）                  │
+│     src/data/jobs/*.ts（按批次聚合）  src/data/market-role-insights.ts │
+│     scripts/{add-jobs,audit-verified-jobs,extract-fields,            │
+│              refresh-sources,parse-jobs,inbox/*,maintenance/*}       │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-架构分层：数据层 `src/data/`（规范数据源 + 内容数据集 + 市场产物）、逻辑层 `src/lib/`、展示层 `src/app/` + `src/components/`、工具层 `scripts/`（核验、增补、复核、采集）。
+**面向未来的扩展演进路径**：
+- **存储扩展**：当岗位量超过万级或需要在线后台录入时，新增 `PostgresJobRepository` 或 `SqliteJobRepository` 实现 `src/domain/repositories.ts` 中的 `JobRepository` 接口，并在 `server/index.ts` 中注入新适配器，前端组件与业务服务无需改动。
+- **检索扩展**：在 `JobRepository.search()` 内部可无缝切换为 Meilisearch / Elasticsearch 查询，保持 `JobSearchQuery` 与 `PaginatedResult<Job>` 契约不变。
+- **部署扩展**：当前 Render 静态构建（`output: "export"`）继续使用 `static` 模式零成本托管；需开启在线检索或外部应用接入时，可直接部署 `server/index.ts` 为 Node Web Service 并配置 `NEXT_PUBLIC_API_BASE_URL`。
 
 # 4. 核心架构决策与契约
 
-既有契约（保持）：
+既有契约（契约 1–21，全部保持有效）：前台数据白名单（`jobsCatalog`）、核验层级、证据可复核、数据隔离、分析标签与原文分离、ID 唯一递增、状态三枚举、静态导出与 prebuild 门禁、日期与空值语义、报名窗口、职能标签枚举、批次文件显式聚合、增补入口、遗留复核、手动推送通道、两阶段提取辅助、来源刷新、空字段展示与过期标识、本地画像存储与匹配纯函数契约。
 
-1. **前台数据白名单契约**：前台岗位目录唯一数据入口为规范数据源聚合结果 `jobsCatalog`（本轮起唯一定义于 `src/data/jobs/index.ts`）；`src/lib/data.ts` 与 `scripts/audit-verified-jobs.ts` 同源引用，不再各自拼接文件清单。
-2. **核验层级契约**：每条前台岗位必须带 `verification_level`；「待核实」不得携带任何未核验条件字段；「逐字段核验」来源必须 HTTPS；前台禁止 `is_demo: true`。规则集中在 `scripts/audit-verified-jobs.ts`。
-3. **证据可复核契约**：`source_evidence` 片段与 `source_title` 在在线核验中必须能在来源页 HTML 规范化后逐字命中。
-4. **数据隔离契约**：未核验历史数据不进入前台；遗留数据的复核与处置以 recheck:legacy 的报告-确认流程为准（首轮全量复核与处置已于 2026-11-04 完成，遗留清单文件已移除）。
-5. **分析标签与原文分离契约**：`platform_disciplines`、`required_skills`、`job_functions` 为平台标签；`original_major_requirements`、`source_title`、`source_evidence` 为公告原文引用，只能来自来源页。
-6. **ID 契约**：`Job.id` 全目录唯一，由 add:jobs 自动分配（现有最大值 +1 递增），人工不得手填。
-7. **状态枚举契约**：`status` 三枚举「招聘中/已截止/状态待核实」。
-8. **静态导出契约**：`output: "export"`、`trailingSlash: true`；prebuild 强制 offline 审计；无服务端运行时。
-9. **模块协作机制**：全部进程内直接调用；页面数据经 `src/lib/data.ts` 访问；无事件总线。
-10. **全局约定**：日期 `YYYY-MM-DD` 字符串；空值语义——省略/空串/空数组/`null` 按字段既有语义区分（`salary: null` = 未公开）；UI 按字段存在性决定渲染。
+第 4 轮新增契约：
 
-本轮新增契约：
-
-11. **报名窗口契约**：`application_opens_at`（可空，`YYYY-MM-DD`）表示报名开始；`deadline` 语义统一为「报名/申请截止日期」（岗位级与公告级一致）；原文明确「长期有效」「招满为止」等表述时不填 `deadline`，以 `application_info` 原文承载；UI 的「即将截止」判定只依据 `deadline`（7 日内且 status 为「招聘中」）。
-12. **职能标签契约**：`job_functions: string[]` 为平台维护的岗位职能标签，枚举初始为「项目管理、产品经理、AI伦理、算法、工程、数据、科研、编辑出版、综合管理、其他」（定义于 `src/lib/utils.ts`，扩充须经 ::design）；与 `job_type`（单值，公告原文倾向）互补，多选。
-13. **批次文件契约**：`src/data/jobs/{批次名}.ts` 每文件导出 `Job[]`，文件头注释注明采集日期与来源范围；批次文件只增改记录，不承载逻辑；`index.ts` 显式列出全部批次并聚合，禁止目录扫描式动态导入（保证构建期静态可分析）。
-14. **增补入口契约**：新增岗位一律经 `npm run add:jobs` 录入（输入 JSON → 校验 → 自动 ID → 写入批次文件 → 自动 offline 审计）；直接手工编辑批次文件不被禁止，但必须通过同一 audit 门禁。
-15. **遗留复核契约**：遗留数据的复核与处置以 `recheck:legacy` 报告为唯一依据，报告归档于 `workspace/legacy-recheck/`（本地工作产物，不入库）；处置动作（迁入/删除）体现在 git 历史中。
-16. **推送通道契约**：一切远程同步经命令系统的 `::push`（用户手动触发），不设其他推送脚本。
-17. **提取辅助契约**：`npm run extract:fields` 两阶段——`--scan`（抓取指定记录的来源页，抽取候选条件字段与其证据片段位置，产出到 `workspace/extract/`，只读不写库）与 `--apply <json>`（把人工确认的字段与证据写入对应批次文件，同步更新核验层级与 last_verified）；apply 后必须通过 `audit:jobs:offline` 才能提交；提取出的字段必须能在来源页命中（在线审计保证），核对不到的字段留空。
-18. **来源刷新契约**：`npm run refresh:sources` 遍历前台记录在线访问来源页，分类「现行有效（证据命中）/ 内容失配（页面存在但锚点不命中）/ 来源过期（404、过期提示页、失效跳转）」，产出到 `workspace/source-refresh/`；对失效记录的处置（重新检索后刷新，或删除）由 data-refresh 执行并留痕（批次头注释处置记录）；状态修正随处置执行：截止已过仍标「招聘中」的记录改「已截止」或删除。
-19. **空字段展示契约**：界面按字段存在性渲染；「条件见来源」提示仅用于没有任何条件字段的记录；deadline 早于当日仍标「招聘中」的记录在卡片与详情页显示灰色「报名已截止」标识（此类记录应在刷新处置中收敛）。
-20. **用户画像存储契约**：画像存 localStorage 键 `jiaodian-profile`，结构 `{ education: [{ stage, major }], work: [{ title }], skills: [string] }`；全部读写与匹配计算在浏览器本地完成，不上传；解析失败按空画像处理。
-21. **匹配契约**：打分函数为纯函数，输入画像与 jobsCatalog，输出按分排序的 `MatchResult[]`（岗位 + 得分 + 理由列表）；打分只使用平台标签（platform_disciplines、job_functions、required_skills/preferred_skills）与已核验字段（title、original_major_requirements 原文包含匹配、education 学历别名对照）；理由逐条可读（画像条目 ↔ 岗位字段）；权重集中定义可调。
+22. **领域与仓储解耦契约**：跨层共享类型与枚举统一权威定义于 `src/domain/`，`src/lib/types.ts`、`src/lib/utils.ts`、`src/lib/data.ts` 保持向后兼容重导出，避免破坏既有页面与测试；业务查询统一依赖 `JobRepository`、`EmployerRepository`、`MarketRepository` 端口接口。
+23. **REST API 契约**：独立后端服务通过 `src/server/http/router.ts` 提供 `/api/v1/*` 路由，所有响应必须使用 `docs/interaction.md` §3 定义的统一 JSON 信封 `{ ok, data, error, meta }`；路由处理器为可脱离端口监听直接测试的纯调度函数，既可被 `server/index.ts` 托管，也可在单元测试中零端口冲突调用。
+24. **双模式前端门面契约**：前端通过 `src/services/career-client.ts` 访问岗位、分面、单位与市场洞察数据；默认同步/静态执行不产生构建期外部网络依赖，保证 `next build`（`output: "export"`）完全离线可构建。
+25. **单位待遇与风评多平台跳转契约**：`src/lib/research-links.ts`（并由 `EmployerRepository` 复用）根据单位名称、岗位名称与 `org_type` 生成分组外部检索链接（薪酬与待遇、风评与在职体验、面试与考核、机构背景核验），所有链接必须使用稳定 HTTPS 查询地址并标注第三方参考声明，不得抓取或伪造评分/评论文本。
+26. **市场观察数据联动契约**：`src/data/market-role-insights.ts` 定义项目管理、产品经理与 AI for Science 的结构化分析内容与参考来源 URL；站内岗位计数与城市分布由 `MarketService` 在构建期/运行期基于 `jobsCatalog` 实时计算，不在静态文案中写死可能过期的站内计数。
 
 # 5. 模块划分与职责边界
 
-模块 ↔ 用户入口映射：
+本轮新增/重点改造的 4 个开发模块（既有模块保持边界不变）：
 
-| 模块 | 用户入口 |
-| --- | --- |
-| jobs-dataset（规范数据源） | 脚本 add:jobs |
-| verification-pipeline（核验管线） | 脚本 audit:jobs、构建门禁 |
-| legacy-cleanup（遗留复核清理） | 脚本 recheck:legacy |
-| data-acquisition（数据增补） | 规范化增补流程（研究 + add:jobs 录入） |
-| jobs-catalog（岗位目录） | 页面 /jobs、/jobs/[id]、/ 部分区块、/favorites |
-| site-shell（站点框架） | 全局 Header/Footer、页面 /、/directions |
-| content-datasets（内容数据集） | 页面 /internships、/analysis、/market |
-| robotics-market（机器人市场） | 页面 /market/robotics、脚本 collect:robotics |
-| site-design（页面与文档治理） | 页面视觉、README、docs/ 维护 |
-| source-tools（第 2 轮新增） | 脚本 extract:fields、refresh:sources |
-| data-refresh（第 2 轮执行单元） | 信息充实、来源刷新与清理的执行 |
-| jobs-catalog 第 2 轮强化 | 过期标识与展示优化 |
-| match-engine（第 3 轮新增） | 匹配打分与理由生成（src/lib/match.ts） |
-| match-ui（第 3 轮新增） | 页面 /match、画像编辑器与推荐列表（src/app/match/**、src/components/match/**、src/lib/use-profile.ts） |
-| detail-enrich（第 3 轮执行单元） | 详情页全量字段展示 + 稀疏记录补提取 |
+| 模块 | 性质 | 职责与数据所有权 | 边界（不负责什么） | 模块文档 |
+| --- | --- | --- | --- | --- |
+| `platform-arch` | 新增 + 清理 | 清理仓库冗余文件；建立 `src/domain/`、`src/repositories/`、`src/server/`、`src/services/`、`server/index.ts`；配置 `npm run api` 与后端测试；保持 `src/lib/` 兼容导出 | 不改动页面视觉样式；不新增岗位批次数据 | `docs/modules/platform-arch_{design,interaction}.md` |
+| `ux-reputation` | 改造 | 升级 `research-links.ts` 与 `EmployerResearchLinks`（多平台分组待遇风评跳转）；升级 `JobCard`、`/jobs`（快捷场景、激活胶囊、分面计数）、`/jobs/[id]`（锚点导览、复制链接、同单位/相似推荐）与首页门户快捷入口 | 不修改后端路由；不改动岗位原始批次数据 | `docs/modules/ux-reputation_{design,interaction}.md` |
+| `market-insights` | 新增 + 改造 | 建立 `src/data/market-role-insights.ts` 与站内实时联动统计；重构 `/market` 展示三类岗位核心分析并新增 `/market/roles` 深度分析页；接入 `MarketService` | 不修改机器人市场采集脚本与岗位批次 | `docs/modules/market-insights_{design,interaction}.md` |
+| `data-acquisition-r4` | 数据增补 | 多途径采集并核验北京及江浙沪（上海、江苏、浙江）高校、新型研究机构、事业单位的哲学、交叉学科、基础文科、语言学岗位 ≥40 条；写入新批次并注册进 `src/data/jobs/index.ts`；编写覆盖断言测试 | 不改动 UI 与后端路由 | `docs/modules/data-acquisition-r4_{design,interaction}.md` |
 
-各模块整体定义：
-
-- **jobs-dataset**（`src/data/jobs/`、`scripts/add-jobs.ts`）
-  - 职责：定义并承载规范化岗位数据源；提供增补录入入口（校验、自动 ID、写入批次、触发审计）与一次性迁移（旧三文件 + leads 存活记录迁入）。
-  - 数据所有权：`src/data/jobs/` 全部批次文件（前台岗位数据的唯一存放地）。
-  - 边界：不含展示逻辑；不裁决核验层级语义（归 verification-pipeline）；不做来源网页研究（归 data-acquisition）。
-- **verification-pipeline**（`scripts/audit-verified-jobs.ts`）
-  - 职责：前台数据可信门禁——结构规则（唯一 ID、层级、证据完整性、报名窗口字段合法性）+ 在线回源核对。
-  - 边界：只检查不修复；数据源切换后同源读取 `jobsCatalog`。
-- **legacy-cleanup**（`scripts/recheck-legacy.ts`）
-  - 职责：对三块遗留数据（real-jobs、platform-sources 快照、expanded-source-leads）逐条回源复核，产出分类报告（可升级/需人工复核/建议下架）。
-  - 边界：只产出报告与建议，不直接改前台数据；处置由维护者确认后经 add:jobs/删除完成。
-- **data-acquisition**（内容工作，无独立源码）
-  - 职责：按需求 §13 采集事业单位、科研院所、新型研究机构、大厂综合岗位与京沪事业单位增补，整理为符合模式定义的记录，经批次文件或 add:jobs 录入。
-  - 边界：只产出记录与证据；不修改管线与展示代码。
-- **jobs-catalog**（`src/lib/data.ts`、`src/lib/types.ts`、`src/lib/use-favorites.ts`、`src/app/jobs/**`、`src/components/jobs/job-card.tsx`）
-  - 职责：从 `jobsCatalog` 提供筛选/排序/分页查询（新增职能筛选与即将截止标识）；岗位详情静态生成；收藏。
-  - 边界：不含数据可信规则与职能枚举定义（枚举归 site-shell 的 utils 常量体系）。
-- **site-shell**（`src/app/layout.tsx`、`src/app/page.tsx`、`src/app/directions/`、`src/app/globals.css`、`src/components/layout/*`、`src/lib/utils.ts`）
-  - 职责：全局布局与主题、首页导览、枚举常量体系（地区、学科、职能、类型、学历、状态）。
-  - 边界：不含岗位查询与核验逻辑。
-- **content-datasets**（实习、分析、市场内容数据与页面）
-  - 职责：静态内容展示；本轮随清理更新实习与市场数据中被判定失效的记录。
-  - 边界：不参与岗位目录聚合。
-- **robotics-market**（市场样本采集与分析）
-  - 职责：保持现状（分类、标准化、统计、生成）。
-  - 边界：不读写岗位目录。
-- **site-design**（横切治理工作，无独立源码目录）
-  - 职责：首页/列表/详情视觉层级优化、核验徽标体系统一、README 与 docs 规范化维护；首页职能入口计数纯函数 `src/lib/job-function-stats.ts` 归其所有。
-  - 边界：不改变交互逻辑与数据语义。
-- **match-engine**（第 3 轮新增，`src/lib/match.ts`）
-  - 职责：画像↔岗位匹配的打分纯函数与理由生成；权重集中定义。
-  - 数据所有权：匹配算法与权重配置。
-  - 边界：不做 UI；不读写存储（画像由 use-profile 提供）；不使用未核验字段。
-- **match-ui**（第 3 轮新增，`src/app/match/page.tsx`、`src/components/match/*`、`src/lib/use-profile.ts`）
-  - 职责：画像三组条目的增删编辑与本地持久化；调用 match-engine 渲染推荐列表（复用 JobCard）与理由；空画像引导态。
-  - 数据所有权：localStorage `jiaodian-profile` 的读写 hook。
-  - 边界：不含打分逻辑（归 match-engine）；不改变既有页面。
-- **detail-enrich**（第 3 轮执行模块）
-  - 职责：①详情页条件信息区按「字段存在性」渲染（替代层级门槛）：凡记录拥有学历/经验/专业要求/薪资等字段即展示（展示口径仍标核验层级）；②新增职能标签与招聘类型展示；③对 9 条稀疏记录与可补的关键字段记录执行补充提取（extract:fields --scan/--apply）。
-  - 边界：批次修改经审计门禁；不改匹配逻辑。
-- **source-tools**（第 2 轮新增，`scripts/extract-fields.ts`、`scripts/refresh-sources.ts`、`scripts/lib/` 复用基建）
-  - 职责：提取辅助两阶段命令（scan 候选 / apply 写库）与来源刷新分类命令；复用 recheck-core 的抓取与规范化基建。
-  - 数据所有权：上述三个脚本；`workspace/extract/`、`workspace/source-refresh/`（本地产物）。
-  - 边界：scan 不写库；apply 写库后不自动提交（审计门禁 + 人工提交）；不做处置决策（归 data-refresh）。
-- **data-refresh**（第 2 轮执行模块，无新增源码）
-  - 职责：按 source-tools 产出的清单执行——对现行有效记录做字段充实（目标 ≥60 条升级或补齐）、对失配/过期记录重新检索现行来源后刷新、确认无现行来源的删除、状态修正；处置全部留痕。
-  - 边界：只改批次文件与 `docs/test.md` 本模块小节；不修改管线脚本与页面代码。
-- **jobs-catalog 第 2 轮强化**：过期标识（契约 19）、详情页条件信息分区与空提示优化。
-
-源码布局（本轮目标状态）：
+源码布局（第 4 轮目标状态）：
 
 ```text
 jiaodian-careers/
+├── server/
+│   └── index.ts                    # ★ 独立可运行后端 REST API 入口（npm run api）
 ├── src/
-│   ├── app/                    # 路由页面（9 个页面路由 + 404，含 /match）
-│   ├── components/             # layout / jobs / market
+│   ├── domain/                     # ★ 共享领域模型、分类枚举与仓储接口
+│   │   ├── types.ts
+│   │   ├── taxonomy.ts
+│   │   └── repositories.ts
+│   ├── repositories/               # ★ 仓储适配器实现
+│   │   ├── static-job-repository.ts
+│   │   ├── employer-repository.ts
+│   │   └── market-repository.ts
+│   ├── server/                     # ★ 后端业务服务与 REST 路由层
+│   │   ├── http/router.ts
+│   │   └── services/
+│   │       ├── jobs-service.ts
+│   │       ├── employers-service.ts
+│   │       ├── market-service.ts
+│   │       └── match-service.ts
+│   ├── services/                   # ★ 前端统一数据门面（static / api 双模式）
+│   │   └── career-client.ts
+│   ├── app/                        # 页面路由（新增 /market/roles）
+│   ├── components/                 # layout / jobs / match / market
 │   ├── data/
-│   │   ├── jobs/               # ★ 本轮新增：规范数据源
-│   │   │   ├── index.ts        #   聚合导出 jobsCatalog
-│   │   │   └── {批次名}.ts     #   按批次组织（迁移 + 新增）
-│   │   ├── internship-listings.ts  verified-internship-additions.ts
-│   │   ├── robotics-ai-analysis.ts  platform-sources.ts
-│   │   └── generated/robotics-market.json
-│   └── lib/                    # types.ts data.ts utils.ts use-favorites.ts job-function-stats.ts
-│       # robotics-market.ts match.ts（匹配引擎）use-profile.ts detail-sections.ts
-├── scripts/
-│   ├── audit-verified-jobs.ts  # 核验管线（结构 + 在线回源）
-│   ├── add-jobs.ts             # 增补录入
-│   ├── extract-fields.ts       # 字段提取辅助（scan/apply）
-│   ├── refresh-sources.ts      # 来源刷新分类
-│   ├── recheck-legacy.ts       # 遗留复核
-│   ├── collect-robotics-market.ts
-│   ├── lib/                    # recheck-core.ts、extract-core.ts
-│   └── tests/                  # 模块与集成测试断言脚本
-├── public/data/                # 可下载数据
-└── docs/  plans/               # 文档体系
+│   │   ├── jobs/                   # 规范岗位数据源（新增第 4 轮人文交叉批次）
+│   │   ├── market-role-insights.ts # ★ 项目管理/产品经理/AI4S 市场需求分析数据
+│   │   └── ...
+│   └── lib/                        # 兼容重导出 + 前端 hooks / 展示辅助函数
+├── scripts/                        # 核验、增补、提取、刷新、解析、收件箱、测试
+├── public/data/                    # 可下载公开数据（清理未使用默认 SVG）
+└── docs/  plans/                   # 规范文档体系
 ```
 
 # 6. 模块间行为与数据流
 
-依赖方向：`app/* → lib/* → data/jobs(index)`；`scripts → lib + data/jobs`；`components → lib`。
+依赖方向严格单向，避免循环依赖：
+`app/* + components/* → services/career-client + lib/* → server/services/* → repositories/* → domain/* + data/*`；
+`server/index.ts → server/http/router.ts → server/services/*`。
 
-主要数据链（本轮变化加 ★）：
+关键数据链：
 
-1. **岗位目录链**：`src/data/jobs/*` → `index.ts` 聚合 `jobsCatalog` → `data.ts getJobs()` 过滤/排序/分页（含职能过滤与即将截止计算）→ 列表页与首页卡片。
-2. **岗位详情链**：`getJobIds()` → `generateStaticParams` → 每页 `getJob(id)` 渲染（★ 报名窗口区块）。
-3. **增补链 ★**：data-acquisition 采集整理 → JSON 文件 → `add:jobs`（校验/自动 ID/写入批次）→ `audit:jobs:offline` 通过 → 本地提交 → `audit:jobs`（在线）复核 → `::push` 部署。
-4. **清理链 ★**：`recheck:legacy` 遍历遗留清单（支持分批 `--ids`/`--limit`）→ 在线回源分类 → `workspace/legacy-recheck/` 报告 → 维护者确认 → 存活记录经 `add:jobs` 迁入（层级如实）→ 遗留文件移除 → `audit:jobs` 确认前台纯净。
-5. **核验链**：数据变更 → prebuild offline 门禁 → 构建；提交前在线核验。
-6. **市场链**：保持现状（collect → generated JSON → 市场页统计）。
-7. **收藏链**：保持现状（localStorage ↔ getJob）。
-8. **字段充实链（第 2 轮）**：`refresh:sources` 分类清单 → data-refresh 逐条处置：现行有效记录走 `extract:fields --scan` 出候选 → 人工确认 → `--apply` 写批次（层级按证据充分度升级）→ 离线审计 → 提交；失配/过期记录先重检索现行来源（单位官网、政府人事网站），检索到则刷新来源与证据，否则删除。
-9. **新增岗位链（第 2 轮）**：三类单位来源采集 → `extract:fields --scan` 辅助抽取 → `add:jobs` 录入 → 在线审计 → 提交。
-10. **匹配链（第 3 轮）**：用户编辑画像 → use-profile 写 localStorage → match-engine 纯函数打分 → /match 页渲染推荐与理由（输入即算，无网络请求）。
-11. **详情充实链（第 3 轮）**：extract:fields 补提取稀疏记录 → 确认写入批次 → 审计；详情页按字段存在性全量渲染。
+1. **前端岗位检索与分面链**：`/jobs` 用户调整筛选或点击快捷标签 → `career-client` / `jobs-service` → `StaticJobRepository.search()` 返回 `{ items, total, page, totalPages, facets }` → 页面同步 URL、渲染已选条件胶囊、更新筛选计数与 `JobCard`。
+2. **岗位详情与单位调研链**：`/jobs/[id]` → `jobs-service.getJobDetail(id)` 聚合岗位主体 + `employers-service.getResearchGroups(job)`（按 `org_type` 生成四组多平台链接）+ `jobs-service.getRelatedJobs(job)`（同单位其他岗位 + 相似方向/职能岗位）→ 渲染锚点导航与完整详情。
+3. **市场需求分析联动链**：`/market` 与 `/market/roles` → `market-service.getRoleInsights()` 读取 `market-role-insights.ts` 并在实时目录上按职能与关键词统计当前在招数量、城市分布与代表岗位 → 渲染分析报告并提供一键直达 `/jobs` 筛选入口。
+4. **独立后端 REST API 链**：外部客户端或 `api` 模式前端发起 `GET/POST /api/v1/*` → `server/http/router.ts` 解析参数与校验 → 调度对应 `server/services/*` → 包装 `{ ok, data, error, meta }` JSON 响应返回；非法参数或未命中 ID 返回结构化错误（400/404）。
 
-跨模块 DTO 清单：`Job`（jobs-dataset → jobs-catalog → site-shell 卡片）、`InternshipListing`、`RoboticsMarketDataset`、`Discipline`/`JobFunction`（site-shell → jobs-catalog 筛选参数）、`RecheckReport`（legacy-cleanup → 维护者）。字段级定义归拥有方模块文档。
+跨模块 DTO 清单：`Job`、`JobSearchQuery`、`JobFacets`、`PaginatedResult<Job>`、`JobDetailBundle`、`EmployerProfile`、`EmployerResearchGroup`、`MarketRoleInsightView`、`MatchResponse`、`ApiEnvelope<T>`。字段级定义归 `docs/modules/platform-arch_design.md` 与 `src/domain/types.ts`。
 
 # 7. 生命周期与状态机
 
-- **Job.status**：`招聘中 → 已截止`（维护者更新；recheck 报告中「建议下架」≠「已截止」——下架是移除，截止是保留展示）。`状态待核实` 为不确定态，迁移目标只有「升级」或「下架」。
-- **verification_level 提升路径**：`待核实 → 关键字段核验 → 来源核验 → 逐字段核验`；降级出口：recheck 判定来源失效 → 从前台移除。
-- **★ 记录生命周期**：采集（data-acquisition）→ 录入（add:jobs，初始层级按证据充分度）→ 在线核验 → 发布 → 复核（recheck/audit）→ 升级/修正/下架。
-- 状态可观察性：audit 输出各层级计数；recheck 输出分类计数；列表页核验摘要。
+- `Job.status`、`verification_level` 与动态 `applicationStatus`（招聘中/尚未开始/已截止/状态待核实）状态机保持不变。
+- `server/index.ts` 后端进程生命周期：`启动监听 → 就绪（/api/v1/health 返回 200）→ 收到 SIGINT/SIGTERM 优雅关闭`。
 
 # 8. 并发模型与时间模型
 
-不适用：单进程静态站点。构建期脚本串行 fetch 来源页（recheck:legacy 支持分批以规避长时运行与封禁）。
+- 前端构建期与静态运行期仍为单线程同步计算。
+- 后端 `server/index.ts` 为 Node.js 单进程事件循环 HTTP 服务，服务层全部为只读无状态查询（无共享可变写状态，无并发竞态风险）。日期比较统一按本地日历日 `YYYY-MM-DD` 口径。
 
 # 9. 开发轮次规划
 
-本项目规划共 2 轮完整 loop。第 1 轮已交付（提交 f6beda9）：规范化数据源、京沪跨学科 30 条、遗留清理、职能筛选与报名窗口、页面优化。
-
-**第 2 轮（已交付，提交 683f945 与 d756545）**：信息充实 108 条、失效刷新与清理、四批次 41 条、工具与展示优化、腾讯华为补采 7 条（当前 216 条、12 批次，已部署）。
-
-**第 3 轮（当前轮，需求 V4.0）**：
-- **轮次目标**：信息充实（≥60 条空白记录完成字段提取升级）、失效来源刷新与清理（无僵尸记录）、信息源与提取流程优化、展示优化、三类单位岗位 ≥20 条（事业单位 ≥8 条）、大厂综合岗位 ≥12 条与京沪事业单位增补 ≥6 条。
-- **功能范围（最小完整链路优先）**：先建 source-tools 两条命令（刷新分类 + 提取辅助），再并行执行 data-refresh（充实+刷新+清理）、三类单位采集、展示优化，最后全量回归。
-- **交付物**：extract:fields / refresh:sources 脚本、充实的批次数据（≥60 条带证据字段）、刷新后的前台数据（无失效来源）、三类单位新批次（≥20 条）、大厂综合岗位批次（≥12 条）、京沪事业单位增补（≥6 条）、优化后的展示、同步的文档与测试注册表。
-- **模块开发阶段增量**（2026-11-05）：用户新增大厂综合岗位与京沪事业单位加量需求——属 data-acquisition 执行范围扩展（新建批次文件，不改架构契约与模块边界），经判定不构成整体设计改变、不触发打断归档；data-refresh 模块工作不受影响。
+本项目共规划 4 轮完整 loop：
+- 第 1–3 轮已交付：规范数据源、核验与维护工具链、多批次数据充实、画像匹配推荐与详情全量展示。
+- **第 4 轮（当前轮，需求 V5.0）**：
+  - **轮次目标**：清理冗余残留并建立正式前后端分层可扩展架构；全面优化岗位展示、筛选便利性与多平台单位待遇风评跳转；新增北京及江浙沪高校/新型研究机构/事业单位的人文交叉岗位 ≥40 条；在市场观察中上线项目管理、产品经理、AI for Science 需求分析专题。
+  - **交付物**：清理后的洁净仓库、`src/domain/` + `src/repositories/` + `src/server/` + `src/services/` + `server/index.ts`、升级版首页/列表/详情与多平台风评跳转组件、`/market` 重构与 `/market/roles` 专题页、北京与江浙沪新批次（≥40 条）、完整模块与集成测试、同步更新的文档与测试注册表。
 
 # 10. 承接被中断的上轮开发
 
-不适用：无中断归档。
+不适用：第 3 轮已完整交付并通过 `::ci`，本轮为新一轮迭代。
 
 # 11. 测试架构概览
 
-测试分层：①模块测试（tsx 断言脚本，`scripts/tests/`，随模块开发编写，只跑本模块）；②数据核验（audit:jobs offline/online，既是门禁也是测试）；③整库回归（`::ci` 按 docs/test.md 清单逐条执行）；④GUI 视觉验收（::ci 内截图 + rubric 判读，页面优化模块适用）。测试框架不引入新依赖，用 `tsx` 直接运行断言脚本，`npm run test` 聚合入口。
-
-模块测试责任映射：jobs-dataset→增补/ID/校验；verification-pipeline→审计规则；legacy-cleanup→报告分类；jobs-catalog→筛选/排序/分页/收藏与展示判定；site-shell→枚举与首页（首页职能计数纯函数归 site-design）；robotics-market→分类与薪资标准化；source-tools→提取与分类规则；data-refresh→处置留痕断言；data-acquisition→批次 schema 与数量断言；match→打分与理由断言；detail-enrich→区块判定断言。全部测试依据 `docs/interaction.md` 与模块交互文档设计，逐条注册于 `docs/test.md`（格式见 `system/commands/dev.md`「测试文档规范」）。本章只定义预期行为与验证方法；实际结果只写入 `docs/test.md`。
+测试分层扩展为五类：①模块单元测试（`scripts/tests/`，新增 `platform-arch.test.ts`、`ux-reputation.test.ts`、`market-insights.test.ts`、`data-acquisition-r4.test.ts`）；②后端 REST API 契约测试（直接调用路由调度器并启动临时端口进行真实 HTTP 请求断言）；③数据核验门禁（`audit:jobs:offline` 必过 + 新增批次在线回源核验）；④整库静态构建与集成测试（`integration.test.ts` 覆盖 `/market/roles` 与全部详情页导出）；⑤GUI 视觉验收（`::ci` 阶段按环境能力执行或诚实记录）。全部测试注册于 `docs/test.md` 并由 `npm run test` 聚合执行。
 
 # 12. 架构验收标准
 
-- AC-1：`npm run audit:jobs`（在线）退出码 0；`audit:jobs:offline` 作为 prebuild 门禁生效。
-- AC-2：`npm run build` 成功；`out/jobs/` 下每条 jobsCatalog 岗位存在独立静态页。
-- AC-3：/jobs 筛选（含新增岗位职能维度）、排序、分页、URL 复现行为与 docs/interaction.md 一致。
-- AC-4：前台任何岗位记录带核验层级与来源链接；「待核实」记录不渲染条件字段。
-- AC-5：收藏写入 localStorage 键 `jiaodian-favorites`；列表与详情状态一致。
-- AC-6：deadline 距今 ≤7 天且状态「招聘中」的岗位在卡片与详情页有「即将截止」标识；截止排序正确。
-- AC-7：事业单位公告级记录详情页展示报名窗口（开始/截止/方式，原文有则必录，无则不编造）。
-- AC-8：/market/robotics 统计值可由 `public/data/robotics-market.json` 复算；实习与市场内容无失效记录残留。
-- AC-9：新增岗位经 `npm run add:jobs` 完成：非法记录被拒绝，合法记录自动获得唯一 ID 并写入批次文件，offline 审计自动执行。
-- AC-10：`npm run recheck:legacy` 产出分类报告；三块遗留数据按报告完成处置，处置后仓库中不再存在未处置的遗留数据文件。
-- AC-11：北京、上海各新增 ≥10 条经核验记录；跨学科岗位（项目管理/产品经理/AI伦理等）新增 ≥10 条；事业单位记录含报名窗口信息。
-- AC-12：页面视觉优化落地且既有交互逻辑不回归（交互验收口径全数通过）。
-- AC-13：README 与 docs/ 与代码同步，README 含数据增补指引。
-- AC-14：`npm run extract:fields --scan` 对指定记录产出候选字段与证据位置且不写库；`--apply` 写入批次并自动离线审计；至少 60 条来源/关键字段级记录完成字段提取并升级或补齐。
-- AC-15：`npm run refresh:sources` 产出全量分类清单；处置后前台无失效来源记录、无截止已过仍标「招聘中」的记录，处置留痕在批次头注释。
-- AC-16：deadline 早于当日仍标「招聘中」的记录显示灰色「报名已截止」标识；「条件见来源」仅用于无任何条件字段的记录。
-- AC-17：三类单位新增岗位合计 ≥20 条（事业单位 ≥8 条，含报名安排），全部带来源证据。
-- AC-18：大厂综合岗位新增 ≥12 条（腾讯、小米、华为、字节等；覆盖项目经理、产品经理、AI／机器人、AI4S、AI 伦理职能），全部带来源证据且来源以官方渠道为准。
-- AC-19：北京、上海事业单位在既有基础上新增 ≥6 条（累计事业单位 ≥15 条），含报名安排。
-- AC-20：/match 页三类画像条目可增删（教育经历含自定义阶段），localStorage 键 `jiaodian-profile` 持久化，可一键清空。
-- AC-21：填写画像后推荐列表按分排序且每条带理由；打分只使用平台标签与 title/original_major_requirements/education（均为已核验字段或平台标注）；权重集中于 src/lib/match.ts。
-- AC-22：详情页条件信息区按字段存在性渲染（凡拥有已提取条件字段的记录均可见，不再被层级门槛隐藏），新增职能标签与招聘类型展示；空区块不渲染。
-- AC-23：稀疏记录（9 条）完成补充提取或如实报告不可提取原因，新增字段审计通过。
+既有 AC-1 ~ AC-23 保持有效，新增第 4 轮验收项：
+
+- AC-24：仓库冗余清理完成——`public/{file,globe,next,vercel,window}.svg`、`scripts/tmp-{merge,verify}-acq.ts`、`.openai/hosting.json`、`docs/platform-review-2026-12-15.html` 与过期 `.worktrees/security-upgrade` 均已移除；`招聘文件/` 列入 `.gitignore`。
+- AC-25：分层架构落地——`src/domain/`、`src/repositories/`、`src/server/`、`src/services/`、`server/index.ts` 存在且职责清晰；`src/lib/` 原有导出保持兼容；`tsc --noEmit` 零错误。
+- AC-26：后端 REST API 完整可用——`GET /api/v1/health`、`GET /api/v1/jobs`、`GET /api/v1/jobs/facets`、`GET /api/v1/jobs/:id`、`GET /api/v1/employers/:name`、`GET /api/v1/market/insights`、`POST /api/v1/match` 均返回规范信封，非法参数返回 400、不存在资源返回 404，测试全部通过。
+- AC-27：岗位列表页具备快捷场景筛选、已选条件胶囊（可单项移除）、筛选项实时计数；岗位卡片突出薪资、单位性质、截止状态、可点击单位/标签跳转与风评直达链接。
+- AC-28：岗位详情页具备页内锚点导览、复制链接按钮、单位在招岗位跳转、同单位其他岗位与相似方向推荐岗位区块。
+- AC-29：单位待遇与风评跳转中心按单位性质生成多平台分组稳定 HTTPS 入口（覆盖薪酬待遇、风评体验、面试考核、机构背景核验，整合知乎、小红书、脉脉/职友集/看准、高校科研渠道与工商主体核验），全部带第三方参考声明。
+- AC-30：新增北京与江浙沪（上海、江苏、浙江）地区高校、新型研究机构、事业单位的哲学、交叉学科、基础文科、语言学岗位 ≥40 条；全部通过 `npm run audit:jobs:offline`，可达静态页逐条通过在线回源验证。
+- AC-31：市场观察 `/market` 与 `/market/roles` 完整展示项目管理、产品经理与 AI for Science 三类岗位需求分析，站内岗位计数由真实 `jobsCatalog` 动态计算，直达链接与筛选结果一致；`out/market/roles/index.html` 静态导出成功。
