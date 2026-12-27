@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>交点招聘收件箱</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f1;color:#152f2b;font:16px/1.6 system-ui,sans-serif}
+main{width:min(100%,560px);margin:auto;padding:28px 20px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between}
+header{margin-bottom:40px;font-weight:700;letter-spacing:.03em}
+.brand{display:flex;align-items:center;gap:8px}
+.badge{font-size:12px;border:1px solid #b5cfc4;color:#235e53;border-radius:20px;padding:3px 10px}
+h1{font-size:28px;line-height:1.35;letter-spacing:-.03em;margin:0 0 8px}
+p,footer{font-size:14px;color:#51655e;margin:0}
+form,section{margin-top:24px;padding:18px;border:1px solid #d6e0d9;background:#fff;border-radius:18px}
+label,h2{font-weight:650;font-size:16px;margin:0}
+textarea{display:block;width:100%;margin:12px 0;resize:vertical;min-height:190px;background:#fafbf9;padding:14px;font:inherit;border:1px solid #cedad1;border-radius:10px;color:inherit}
+textarea:focus{outline:2px solid #298670}
+button{color:white;cursor:pointer;background:#15634f;border:0;border-radius:10px;font:600 16px system-ui;min-height:48px;width:100%;margin:16px 0 0}
+button:disabled{opacity:.6}
+#count{font-size:13px;color:#61756d}
+footer{padding:18px 4px;line-height:1.7;font-size:13px}
+#progress:not(:empty){margin-top:12px;color:#884529}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.75 system-ui;margin:12px 0 0}
+section{border-top:4px solid #15634f}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="#15634f" stroke-width="3"/><circle cx="20" cy="20" r="10" stroke="#cc8232" stroke-width="3"/></svg>交点 Careers</div><span class="badge">个人收件箱</span></header>
+<h1>分享一条招聘信息</h1>
+<p>粘贴招聘文字或公告网址，发送后即可查看整理结果。</p>
+<form>
+<div class="row"><label for="message">招聘信息</label><span id="count">0 / 8000</span></div>
+<textarea id="message" maxlength="8000" required placeholder="例如，示例大学招聘科研助理2名，工作地点：上海，学历：硕士。"></textarea>
+<p>多条消息之间请单独写一行 ---</p>
+<button type="submit">发送并解析</button>
+<p role="status" id="progress"></p>
+</form>
+<section hidden tabindex="-1">
+<h2>已保存到 Mac，等待核验</h2>
+<pre></pre>
+<button type="button" id="again">继续发送</button>
+</section>
+<footer>只发送公开招聘信息。收件箱会尝试读取支持的公告链接，内容保存在电脑上，不会直接发布到网站。</footer>
+</main>
+<script>
+const form=document.querySelector('form'), result=document.querySelector('section');
+const input=document.querySelector('textarea'), send=form.querySelector('button');
+const statusLine=document.querySelector('#progress');
+const key=location.hash.slice(1);
+if(!key){statusLine.textContent='请使用 Mac 显示的完整链接，或重新扫码。';send.disabled=true}
+function count(){document.querySelector('#count').textContent=input.value.length+' / 8000'}
+input.oninput=count;
+form.onsubmit=async event=>{
+  event.preventDefault();
+  if(send.disabled||!input.value.trim())return;
+  send.disabled=true;input.readOnly=true;
+  statusLine.textContent='正在整理，读取公告可能需要几秒钟…';
+  try{
+    const response=await fetch('/submit',{method:'POST',headers:{Authorization:'Bearer '+key},body:input.value});
+    const message=await response.text();
+    if(!response.ok){statusLine.textContent=message;return}
+    document.querySelector('pre').textContent=message;
+    statusLine.textContent='';document.querySelector('h1').textContent='招聘线索已收到';document.querySelector('main > p').hidden=true;form.hidden=true;result.hidden=false;result.focus();
+  }catch{statusLine.textContent='连接中断，请确认手机与 Mac 在同一网络，检查是否已经保存后再试。'}
+  finally{input.readOnly=false;send.disabled=false}
+};
+document.querySelector('#again').onclick=()=>{
+  document.querySelector('h1').textContent='分享一条招聘信息';document.querySelector('main > p').hidden=false;
+  result.hidden=true;form.hidden=false;input.value='';count();input.focus();
+};
+</script>
+</body></html>

@@ -16,7 +16,9 @@
     "maintain:jobs": "tsx scripts/maintenance/check-due-sources.ts",
     "collect:robotics": "tsx scripts/collect-robotics-market.ts",
     "collect:robotics:offline": "tsx scripts/collect-robotics-market.ts --offline",
-    "test": "tsx scripts/tests/run-all.ts"
+    "test": "tsx scripts/tests/run-all.ts",
+    "parse:jobs": "tsx scripts/parse-jobs.ts",
+    "inbox": "tsx scripts/inbox/start.ts"
   },
   "dependencies": {
     "lucide-react": "^1.55.0",
@@ -30,6 +32,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "qrcode-generator": "^2.0.4",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
