@@ -333,20 +333,20 @@ function JobsContent() {
             </FilterGroup>
 
             {/* 即将截止勾选框 */}
-            <label className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/60 px-3 py-2.5 text-sm text-text-primary cursor-pointer hover:border-brand/50 transition-colors">
-              <span className="flex items-center gap-2">
+            <label className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/60 px-3 py-2.5 text-xs text-text-primary cursor-pointer hover:border-brand/50 transition-colors">
+              <span className="flex items-center gap-1.5 min-w-0">
                 <input
                   type="checkbox"
                   checked={filters.deadline_soon}
                   onChange={(e) => updateFilter('deadline_soon', e.target.checked)}
-                  className="h-4 w-4 rounded border-border accent-brand"
+                  className="h-4 w-4 shrink-0 rounded border-border accent-brand"
                 />
-                <span className="flex items-center gap-1 font-medium">
-                  <Clock className="h-3.5 w-3.5 text-red-600" />
+                <span className="flex items-center gap-1 font-medium whitespace-nowrap">
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-red-600" />
                   仅看 7 天内即将截止
                 </span>
               </span>
-              <span className="rounded bg-surface px-1.5 py-0.5 text-xs text-text-secondary border border-border">
+              <span className="shrink-0 rounded bg-surface px-1.5 py-0.5 text-xs text-text-secondary border border-border">
                 {facets.deadlineSoonCount}
               </span>
             </label>

@@ -26,21 +26,24 @@ shot() { # name path
 shot home "/"
 shot jobs "/jobs/"
 shot detail-field "/jobs/577/"
-shot detail-shiye "/jobs/${SAMPLE_SHIYE_ID:-401}/"
+shot detail-r4 "/jobs/3481/"
+shot match "/match/"
+shot colleges "/colleges/"
 shot directions "/directions/"
 shot favorites "/favorites/"
 shot internships "/internships/"
 shot analysis "/analysis/"
 shot market "/market/"
+shot market-roles "/market/roles/"
 shot market-robotics "/market/robotics/"
 shot notfound "/nonexistent-page/"
 shot flow-function "/jobs/?function=产品经理"
 shot flow-deadline "/jobs/?sort=deadline"
 
-python3 - "$OUT" "$BASE_URL" "${SAMPLE_SHIYE_ID:-401}" << 'PY'
+python3 - "$OUT" "$BASE_URL" << 'PY'
 import json, os, sys, datetime
-out, base, shiye_id = sys.argv[1], sys.argv[2], sys.argv[3] or '2001'
-pages = ['home','jobs','detail-field','detail-shiye','directions','favorites','internships','analysis','market','market-robotics','notfound','flow-function','flow-deadline']
+out, base = sys.argv[1], sys.argv[2]
+pages = ['home','jobs','detail-field','detail-r4','match','colleges','directions','favorites','internships','analysis','market','market-roles','market-robotics','notfound','flow-function','flow-deadline']
 manifest = {
   'generated_at': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
   'base_url': base,

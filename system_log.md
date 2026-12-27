@@ -199,3 +199,6 @@
 ## [2026-12-27 19:35:00] ::lint（第 4 轮，普通模式）
 - 代码: 多余功能 3 | 旧代码 4 | 防御性 4 | 死代码 2 | 文档: 矛盾 3 | 冗余 0 | 残留 1 | 过时表述 2 | 命令一致性 0 | 文档同步 7 | 设计一致性 3 | 中断残留 0 | 子Agent: 派发2/成功2
 - 修复执行: 清理 employer-repository 148 行废弃旧实现与两处未用全局注册钩子、role-demand-cards 未用 compact 分支、research-links 重复类型定义改为领域重导出、market-service 与 router 不可达分支、copy-link-button/jobs/data/page 多余防御与重复过滤、批次头注释移除已删脚本引用；同步更新 docs/test.md（补齐 inbox 与 parse-shares 登记并刷新动态口径）、docs/design.md、docs/interaction.md、docs/requirements.md 与模块文档
+
+## [2026-12-27 19:36:00] ::ci（第 4 轮）
+- 库级测试 15/15 套件 + 整库静态构建通过（300 页含 284 个详情页与 /market/roles）+ 离线审计 284 条（196 逐字段/68 来源/20 关键字段）+ 独立后端 API 冒烟通过 | 视觉验收: 通过（页面 14 + 镜头 2；修复侧边栏折行后复拍重判，1 warn 环境限制） | docs/test.md 与 README.md 已更新 | 阶段: 已完成
