@@ -7,6 +7,7 @@ import type {
 } from '../domain/types';
 import { normalizeCity } from '../domain/taxonomy';
 import { defaultJobRepository } from './static-job-repository';
+import { getEmployerResearchGroups } from '../lib/research-links';
 
 export type ResearchGroupsBuilder = (
   job: Pick<Job, 'organization' | 'title' | 'org_type' | 'city'>,
@@ -161,7 +162,7 @@ export function buildDefaultEmployerResearchGroups(
   ];
 }
 
-let registeredResearchGroupsBuilder: ResearchGroupsBuilder = buildDefaultEmployerResearchGroups;
+let registeredResearchGroupsBuilder: ResearchGroupsBuilder = getEmployerResearchGroups;
 
 /** 允许扩展模块在合并后注册定制的多平台调研链接构建器。 */
 export function registerEmployerResearchGroupsBuilder(builder: ResearchGroupsBuilder): void {
