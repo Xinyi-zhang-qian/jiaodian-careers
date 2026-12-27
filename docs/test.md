@@ -247,6 +247,23 @@
 - 如何运行：`npm run test`（scripts/tests/match.test.ts）
 - 测试内容：依据模块设计文档 §3 权重集中定义，验证技能权重归零后仅技能命中的岗位不再居首（权重可调生效）。
 
+## 模块 market-insights 测试
+### MARKET_ROLE_INSIGHTS 结构完整性与真实公开来源校验
+- 如何运行：`npx tsx scripts/tests/market-insights.test.ts`
+- 测试内容：依据 `docs/modules/market-insights_design.md` §4 与 `docs/modules/market-insights_interaction.md` §2，验证静态知识库 `MARKET_ROLE_INSIGHTS` 固定包含项目管理（`project-management`）、产品经理（`product-manager`）与科学智能（`ai-for-science`）三条记录，每条记录的四类用人单位对比表（4 行）、表格导读说明、核心能力支柱、工具栈、交叉背景切入策略、作品集与面试准备清单、风险提示和 `jobsFilterHref` 均完整非空，且每条记录附带至少 2 条真实公开的 `https://` 来源链接（不含搜索重定向链接）。
+### computeMarketRoleInsights 夹具匹配、状态判定与统计聚合
+- 如何运行：`npx tsx scripts/tests/market-insights.test.ts`
+- 测试内容：依据 `docs/modules/market-insights_interaction.md` §2，使用固定日期与夹具岗位集验证 `computeMarketRoleInsights` 对三类方向的职能与关键词匹配、通过 `applicationStatus` 判定 `openCount`（已截止或过期记录计入 `totalMatched` 但不计入 `openCount`）、城市名称去掉末尾「市」后合并计数并截取前 4 项、单位类型分布统计、`sampleJobs` 最多返回 4 条且优先排布在招岗位，以及不修改输入数组。
+### computeMarketRoleInsights 空目录与零命中边界
+- 如何运行：`npx tsx scripts/tests/market-insights.test.ts`
+- 测试内容：依据 `docs/modules/market-insights_interaction.md` §2 边界检查，验证传入空目录或无相关岗位目录时，函数仍稳定返回 3 个方向的完整静态分析对象，且各方向 `liveStats` 的计数为 0、数组为空、不抛出异常。
+### 真实站内目录联动与筛选链接一致性
+- 如何运行：`npx tsx scripts/tests/market-insights.test.ts`
+- 测试内容：依据 `docs/design.md` §4 契约 26 与 `docs/modules/market-insights_interaction.md` §3，在真实全量目录上执行 `getMarketRoleInsights`，验证三个方向均能命中站内真实岗位，且解析每个方向 `jobsFilterHref` 中的筛选参数后调用 `filterJobs` 均能返回至少 1 条匹配岗位。
+### 页面与组件接线断言（/market、/market/roles、RoleDemandCards）
+- 如何运行：`npx tsx scripts/tests/market-insights.test.ts`
+- 测试内容：依据 `docs/interaction.md` §8 与 `docs/modules/market-insights_interaction.md` §4，检查 `RoleDemandCards`、`/market` 页面与 `/market/roles` 页面源码结构：确认 `/market` 更新至 `2026 年 12 月`、接入三方向对比速览表与 `RoleDemandCards` 并保留既有宏观报告、机器人专题与平台入口；确认 `/market/roles` 具备返回 `/market` 导航、三方向锚点导航与直达 `/jobs/[id]` 代表岗位链接；确认全部外链具备安全属性。
+
 ## 最近一轮结果
 
 - 2026-11-04 | 范围：模块 data-foundation | 通过 6/6（jobsCatalog 完整性、audit offline、add:jobs 校验矩阵、合法批次写入与 ID 自动分配、整批拒绝无写入、批次名校验）；worktree 内首轮以迁移后 200 条口径通过，::mergelocal 处置后按 194 条（58/51/85）期望复跑全部通过；类型检查 tsc --noEmit 无错误
@@ -284,3 +301,4 @@
 - 2026-11-11 | 范围：模块 detail-enrich | 通过 20/20（详情区块判定与改版断言）；补提取执行——440（中科院物理所 AI4S 中心）：补学历/薪资/申请方式/本站说明四字段（来源页原文证据，apply 在线复核命中），维持来源核验；588（清华 AIR）站点恢复可达、证据 4/4 命中，回升「来源核验」；放弃记录与原因——583（字节 seed 招聘页无标注字段可抽取）、584/585/604（飞书详情页静态内容仅标题）、401/439/476（GBK 编码站点工具链不可核验）、449/602/579-582（JS 渲染壳）；离线审计与 tsc 通过
 - 2026-11-11 | 范围：模块 match | 通过 7 组断言（打分排序与归一化、理由生成、空画像与零命中、正则字面量、打分依据限定、权重生效）；tsc --noEmit 无错误
 - 2026-11-11 | 范围：整库（::ci 第 3 轮）| 通过：npm run test 9/9 套件（新增 match、detail-enrich）；npm run build 成功（/match 页已导出）；npm run audit:jobs 在线审计 216 条全量回源命中（172/33/11；处置 1114 轮换锚点 1 处）；视觉验收 pass（/match 引导态、详情页充实渲染、13 张基础截图复拍）
+- 2026-12-27 | 范围：模块 market-insights（第 4 轮，分支 dev/market-insights，worktree .worktrees/market-insights）| 通过 5/5 组断言，失败 0 | 运行命令：`npx tsx scripts/tests/market-insights.test.ts`（覆盖 `MARKET_ROLE_INSIGHTS` 结构完整性与真实公开来源校验、`computeMarketRoleInsights` 夹具匹配/状态判定/城市合并/代表岗位排序、空目录与零命中边界、真实目录联动与 `jobsFilterHref` 筛选一致性、`/market` 与 `/market/roles` 及 `RoleDemandCards` 接线断言）与 `npx tsc --noEmit`（0 错误）。
