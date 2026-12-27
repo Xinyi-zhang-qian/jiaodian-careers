@@ -247,6 +247,29 @@
 - 如何运行：`npm run test`（scripts/tests/match.test.ts）
 - 测试内容：依据模块设计文档 §3 权重集中定义，验证技能权重归零后仅技能命中的岗位不再居首（权重可调生效）。
 
+## 模块 ux-reputation 测试
+### getEmployerResearchGroups 四分组结构与编码校验
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §2 与 `docs/design.md` 契约 25，验证 `getEmployerResearchGroups` 固定返回 `compensation`、`reputation`、`interview`、`background` 四个分组、每组不少于 2 条链接、所有 `href` 与 `directHref` 均以 `https://` 开头，且包含空白与特殊字符的单位名和岗位名经 `encodeURIComponent` 正确编码。
+### getEmployerResearchGroups 按单位性质差异化渠道
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §2 与 `docs/interaction.md` §7 单位待遇与风评跳转中心规格，验证企业岗位包含职友集/看准薪酬、脉脉职言与天眼查/企查查工商主体核验入口；高校与事业单位岗位包含青塔/编制安家费检索、科学网考核风评与官方人事处/单位概况检索；科研院所岗位同时覆盖薪酬参考、科学网/脉脉评价与官方/工商核验；小红书条目均携带站内直达 `directHref`。
+### getResearchLinks 向后兼容契约
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §3，验证 `getResearchLinks` 保持原有 3 条小红书搜索入口签名与返回值，且自动清理首尾空白并保留 `directHref`。
+### filterJobs 的 deadline_soon 筛选与边界
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §4 与 `docs/interaction.md` §3/§6，注入固定日期验证 `deadline_soon: true` 仅保留当前状态为「招聘中」且距离截止日剩余 0 至 7 天的岗位，正确排除无截止日、超过 7 天、已过期、「已截止」、「状态待核实」与「尚未开始」的记录，并支持与其他筛选条件组合。
+### getJobFacets 分面计数统计
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §5，验证 `getJobFacets` 准确统计地区（含「其他地区」）、单位类型、岗位职能（忽略非枚举值）、主学科、当前报名状态、核验层级、7 天内即将截止数与最近 30 天新增数，且支持空数组与缺省全量目录调用。
+### getRelatedJobs 同单位与相似岗位推荐
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §6 与 `docs/interaction.md` §7 相关岗位规格，验证 `getRelatedJobs` 返回的 `sameOrgJobs` 与 `similarJobs` 均排除当前岗位、两组 `id` 互不重叠、受 `limit` 上限约束，且相似岗位按共享主学科、共享职能、同城市、同单位类型优先排序。
+### 单位风评、复制链接、卡片与三页面交互接线断言
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §7 与 `docs/interaction.md` §5–§7，对 `employer-research-links.tsx`、`copy-link-button.tsx`、`job-card.tsx`、`src/app/jobs/page.tsx`、`src/app/jobs/[id]/page.tsx` 与 `src/app/page.tsx` 源码进行结构断言，验证锚点导航、第三方参考声明、剪贴板复制与降级提示、卡片高亮与跳转入口、列表快捷场景与已选胶囊及计数、首页热词与市场观察三方向导流卡全部就位且不破坏既有契约。
+
 ## 最近一轮结果
 
 - 2026-11-04 | 范围：模块 data-foundation | 通过 6/6（jobsCatalog 完整性、audit offline、add:jobs 校验矩阵、合法批次写入与 ID 自动分配、整批拒绝无写入、批次名校验）；worktree 内首轮以迁移后 200 条口径通过，::mergelocal 处置后按 194 条（58/51/85）期望复跑全部通过；类型检查 tsc --noEmit 无错误
@@ -284,3 +307,4 @@
 - 2026-11-11 | 范围：模块 detail-enrich | 通过 20/20（详情区块判定与改版断言）；补提取执行——440（中科院物理所 AI4S 中心）：补学历/薪资/申请方式/本站说明四字段（来源页原文证据，apply 在线复核命中），维持来源核验；588（清华 AIR）站点恢复可达、证据 4/4 命中，回升「来源核验」；放弃记录与原因——583（字节 seed 招聘页无标注字段可抽取）、584/585/604（飞书详情页静态内容仅标题）、401/439/476（GBK 编码站点工具链不可核验）、449/602/579-582（JS 渲染壳）；离线审计与 tsc 通过
 - 2026-11-11 | 范围：模块 match | 通过 7 组断言（打分排序与归一化、理由生成、空画像与零命中、正则字面量、打分依据限定、权重生效）；tsc --noEmit 无错误
 - 2026-11-11 | 范围：整库（::ci 第 3 轮）| 通过：npm run test 9/9 套件（新增 match、detail-enrich）；npm run build 成功（/match 页已导出）；npm run audit:jobs 在线审计 216 条全量回源命中（172/33/11；处置 1114 轮换锚点 1 处）；视觉验收 pass（/match 引导态、详情页充实渲染、13 张基础截图复拍）
+- 2026-12-27 | 范围：模块 ux-reputation（第 4 轮，分支 dev/ux-reputation，worktree .worktrees/ux-reputation）| 通过 13/共 13，失败 0（`npx tsx scripts/tests/ux-reputation.test.ts`：覆盖 `getEmployerResearchGroups` 四分组与按单位性质差异化渠道、`getResearchLinks` 兼容、`deadline_soon` 筛选、`getJobFacets` 分面统计、`getRelatedJobs` 相关岗位推荐与六处组件/页面接线断言）；兼容性复核全过：`jobs-ui.test.ts` 42/42、`detail-enrich.test.ts` 20/20、`site-design.test.ts` 4/4；`npx tsc --noEmit` 0 错误。

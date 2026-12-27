@@ -1,5 +1,11 @@
 import { Job } from './types';
-import { JOB_FUNCTIONS } from './utils';
+import {
+  REGIONS,
+  ORG_TYPES,
+  JOB_FUNCTIONS,
+  DISCIPLINES,
+  JOB_STATUSES,
+} from './utils';
 import type { ListingKind } from './utils';
 import jobsCatalog from '../data/jobs';
 
@@ -18,10 +24,30 @@ export interface JobFilters {
   status?: string;
   keyword?: string;
   recent_days?: string;
+  deadline_soon?: boolean;
   sort?: 'newest' | 'verified' | 'deadline';
 }
 
 export type ApplicationStatus = '招聘中' | '尚未开始' | '已截止' | '状态待核实';
+
+export interface JobFacets {
+  regions: Record<string, number>;
+  orgTypes: Record<string, number>;
+  jobFunctions: Record<string, number>;
+  disciplines: Record<string, number>;
+  statuses: Record<string, number>;
+  verificationLevels: Record<string, number>;
+  deadlineSoonCount: number;
+  recent30Count: number;
+}
+
+export interface RelatedJobsResult {
+  sameOrgJobs: Job[];
+  similarJobs: Job[];
+}
+
+const MAJOR_REGIONS = ['北京', '上海', '天津', '广东', '浙江', '江苏'] as const;
+const VERIFICATION_LEVELS = ['逐字段核验', '来源核验', '关键字段核验', '待核实'] as const;
 
 /** 搜索与匹配共用的文本归一化：忽略大小写、空白和常见全角差异。 */
 export function normalizeSearchText(value: string): string {
@@ -53,16 +79,30 @@ export function educationMatches(value: string, selected: string): boolean {
   return minimum !== null && minimum <= selectedRank;
 }
 
+function formatCutoffDate(today: Date, days: number): string {
+  const cutoff = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  cutoff.setDate(cutoff.getDate() - days);
+  const mm = String(cutoff.getMonth() + 1).padStart(2, '0');
+  const dd = String(cutoff.getDate()).padStart(2, '0');
+  return `${cutoff.getFullYear()}-${mm}-${dd}`;
+}
+
+function isDeadlineSoon(job: Job, today: Date): boolean {
+  if (applicationStatus(job, today) !== '招聘中') return false;
+  const days = deadlineDaysLeft(job, today);
+  return days !== null && days >= 0 && days <= 7;
+}
+
 // 对任意目录应用筛选与排序（不含分页）的纯函数；getJobs 在此之上做分页包装。
 // 抽为独立纯函数，便于对混合目录（含/不含 job_functions 字段）做单元测试。
-// today 仅供测试注入当前日期（「最近新增」按日历日计算 cutoff），缺省取系统今天。
+// today 仅供测试注入当前日期（「最近新增」与「即将截止」按日历日计算），缺省取系统今天。
 export function filterJobs(jobs: Job[], filters: JobFilters = {}, today: Date = new Date()): Job[] {
   let result = [...jobs];
 
   if (filters.region && filters.region !== '其他地区') {
     result = result.filter(j => j.province.includes(filters.region!));
   } else if (filters.region === '其他地区') {
-    result = result.filter(j => !['北京', '上海', '天津', '广东', '浙江', '江苏'].some((region) => j.province.includes(region)));
+    result = result.filter(j => !MAJOR_REGIONS.some((region) => j.province.includes(region)));
   }
 
   if (filters.city) result = result.filter(j => normalizeCity(j.city) === normalizeCity(filters.city!));
@@ -85,15 +125,15 @@ export function filterJobs(jobs: Job[], filters: JobFilters = {}, today: Date = 
     );
   }
   if (filters.status) result = result.filter(j => applicationStatus(j, today) === filters.status);
+  // 「即将截止」：仅保留当前状态为「招聘中」且距离截止日剩余 0 至 7 天的岗位。
+  if (filters.deadline_soon) {
+    result = result.filter(j => isDeadlineSoon(j, today));
+  }
   // 「最近新增」：按入库日期（fetched_at，YYYY-MM-DD）过滤最近 N 天内新增的记录；
   // 非正整数按无筛选处理，与岗位职能过滤的非枚举语义一致（docs/interaction.md §6）。
   const recentDays = parseInt(filters.recent_days || '', 10);
   if (Number.isFinite(recentDays) && recentDays > 0) {
-    const cutoff = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    cutoff.setDate(cutoff.getDate() - recentDays);
-    const mm = String(cutoff.getMonth() + 1).padStart(2, '0');
-    const dd = String(cutoff.getDate()).padStart(2, '0');
-    const cutoffStr = `${cutoff.getFullYear()}-${mm}-${dd}`;
+    const cutoffStr = formatCutoffDate(today, recentDays);
     result = result.filter(j => j.fetched_at >= cutoffStr);
   }
   if (filters.keyword) {
@@ -134,6 +174,133 @@ export function getJobs(filters: JobFilters & { page?: number; limit?: number } 
   const pagedJobs = result.slice(start, start + limit);
 
   return { jobs: pagedJobs, total, totalPages, page };
+}
+
+/** 统计目录在地区、单位类型、岗位职能、主学科、当前报名状态、核验层级、即将截止与近 30 天新增维度的实时岗位数。 */
+export function getJobFacets(jobs: Job[] = allJobs, today: Date = new Date()): JobFacets {
+  const regions: Record<string, number> = Object.fromEntries(REGIONS.map((r) => [r, 0]));
+  const orgTypes: Record<string, number> = Object.fromEntries(ORG_TYPES.map((t) => [t, 0]));
+  const jobFunctions: Record<string, number> = Object.fromEntries(JOB_FUNCTIONS.map((f) => [f, 0]));
+  const disciplines: Record<string, number> = Object.fromEntries(DISCIPLINES.map((d) => [d.name, 0]));
+  const statuses: Record<string, number> = Object.fromEntries(JOB_STATUSES.map((s) => [s, 0]));
+  const verificationLevels: Record<string, number> = Object.fromEntries(VERIFICATION_LEVELS.map((v) => [v, 0]));
+
+  const validFunctions = new Set<string>(JOB_FUNCTIONS);
+  const cutoff30 = formatCutoffDate(today, 30);
+  let deadlineSoonCount = 0;
+  let recent30Count = 0;
+
+  for (const job of jobs) {
+    let matchedRegion = false;
+    for (const region of MAJOR_REGIONS) {
+      if (job.province.includes(region)) {
+        regions[region] = (regions[region] ?? 0) + 1;
+        matchedRegion = true;
+      }
+    }
+    if (!matchedRegion) {
+      regions['其他地区'] = (regions['其他地区'] ?? 0) + 1;
+    }
+
+    orgTypes[job.org_type] = (orgTypes[job.org_type] ?? 0) + 1;
+
+    if (job.job_functions) {
+      for (const fn of new Set(job.job_functions)) {
+        if (validFunctions.has(fn)) {
+          jobFunctions[fn] = (jobFunctions[fn] ?? 0) + 1;
+        }
+      }
+    }
+
+    for (const d of new Set(job.platform_disciplines)) {
+      disciplines[d] = (disciplines[d] ?? 0) + 1;
+    }
+
+    const currentStatus = applicationStatus(job, today);
+    statuses[currentStatus] = (statuses[currentStatus] ?? 0) + 1;
+
+    if (job.verification_level) {
+      verificationLevels[job.verification_level] = (verificationLevels[job.verification_level] ?? 0) + 1;
+    }
+
+    if (isDeadlineSoon(job, today)) {
+      deadlineSoonCount += 1;
+    }
+
+    if (job.fetched_at >= cutoff30) {
+      recent30Count += 1;
+    }
+  }
+
+  return {
+    regions,
+    orgTypes,
+    jobFunctions,
+    disciplines,
+    statuses,
+    verificationLevels,
+    deadlineSoonCount,
+    recent30Count,
+  };
+}
+
+/**
+ * 为岗位详情页计算同单位其他岗位与相似方向推荐岗位。
+ * 两组均排除当前岗位 id 且彼此无重叠；相似岗位按共享主学科、共享职能、同城与同单位性质加权排序。
+ */
+export function getRelatedJobs(job: Job, limit = 4, catalog: Job[] = allJobs): RelatedJobsResult {
+  const safeLimit = Math.max(0, Math.floor(limit));
+  if (safeLimit === 0) {
+    return { sameOrgJobs: [], similarJobs: [] };
+  }
+
+  const today = new Date();
+  const isActive = (candidate: Job) => (applicationStatus(candidate, today) === '招聘中' ? 1 : 0);
+
+  const sameOrgJobs = catalog
+    .filter((candidate) => candidate.id !== job.id && candidate.organization === job.organization)
+    .sort((a, b) => {
+      const activeDiff = isActive(b) - isActive(a);
+      if (activeDiff !== 0) return activeDiff;
+      return b.published_at.localeCompare(a.published_at);
+    })
+    .slice(0, safeLimit);
+
+  const excludedIds = new Set<number>([job.id, ...sameOrgJobs.map((item) => item.id)]);
+  const targetDisciplines = new Set(job.platform_disciplines);
+  const targetFunctions = new Set(job.job_functions ?? []);
+  const targetCity = normalizeCity(job.city || '');
+
+  const scored = catalog
+    .filter((candidate) => !excludedIds.has(candidate.id))
+    .map((candidate) => {
+      let score = 0;
+      for (const d of candidate.platform_disciplines) {
+        if (targetDisciplines.has(d)) score += 4;
+      }
+      for (const fn of candidate.job_functions ?? []) {
+        if (targetFunctions.has(fn)) score += 3;
+      }
+      const candidateCity = normalizeCity(candidate.city || '');
+      if (targetCity && candidateCity && candidateCity === targetCity) {
+        score += 2;
+      }
+      if (candidate.org_type === job.org_type) {
+        score += 1;
+      }
+      return { candidate, score };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const activeDiff = isActive(b.candidate) - isActive(a.candidate);
+      if (activeDiff !== 0) return activeDiff;
+      return b.candidate.published_at.localeCompare(a.candidate.published_at);
+    })
+    .slice(0, safeLimit)
+    .map((entry) => entry.candidate);
+
+  return { sameOrgJobs, similarJobs: scored };
 }
 
 export function getJob(id: number): Job | null {
