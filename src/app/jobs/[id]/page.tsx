@@ -1,10 +1,19 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { ExternalLink, MapPin, Building2, Calendar, GraduationCap, ArrowLeft } from 'lucide-react';
-import { getJob, getJobIds, applicationStatus, deadlineBadgeLabel, hasConditionInfo, applicationWindow } from '@/lib/data';
+import { ExternalLink, MapPin, Building2, Calendar, GraduationCap, ArrowLeft, Compass } from 'lucide-react';
+import {
+  getJob,
+  getJobIds,
+  getRelatedJobs,
+  applicationStatus,
+  deadlineBadgeLabel,
+  hasConditionInfo,
+  applicationWindow,
+} from '@/lib/data';
 import { detailSections } from '@/lib/detail-sections';
 import { getListingKind } from '@/lib/utils';
 import FavoriteButton from '@/components/jobs/favorite-button';
+import CopyLinkButton from '@/components/jobs/copy-link-button';
 import EmployerResearchLinks from '@/components/jobs/employer-research-links';
 
 function verificationLabel(level: string) {
@@ -61,6 +70,18 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   // 条件信息区首行标签按层级口径：逐字段核验记录为公告原文，其余层级为平台核验转述。
   const majorLabel = job.verification_level === '逐字段核验' ? '原公告原文' : '专业要求';
 
+  const { sameOrgJobs, similarJobs } = getRelatedJobs(job, 4);
+  const hasRelatedJobs = sameOrgJobs.length > 0 || similarJobs.length > 0;
+
+  // 页内快捷锚点导航条：仅渲染当前岗位实际存在的区块。
+  const anchorItems: Array<{ href: string; label: string }> = [];
+  if (conditionSection?.visible) anchorItems.push({ href: '#condition', label: '条件信息' });
+  if (responsibilitiesSection?.visible) anchorItems.push({ href: '#responsibilities', label: '岗位职责' });
+  if (appWindow.visible) anchorItems.push({ href: '#application-window', label: '报名窗口' });
+  anchorItems.push({ href: '#employer-research', label: '单位待遇与风评' });
+  if (evidenceSection?.visible) anchorItems.push({ href: '#evidence', label: '原页核验' });
+  if (hasRelatedJobs) anchorItems.push({ href: '#related-jobs', label: '相关岗位' });
+
   return (
     <div>
       <Link href="/jobs" className="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-brand transition-colors mb-6">
@@ -89,14 +110,22 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               )}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-text-secondary">
-              <span className="flex items-center gap-1.5">
-                <Building2 className="w-4 h-4" />
+              <Link
+                href={`/jobs?q=${encodeURIComponent(job.organization)}`}
+                className="flex items-center gap-1.5 font-medium text-text-primary hover:text-brand hover:underline underline-offset-2 transition-colors"
+              >
+                <Building2 className="w-4 h-4 text-text-secondary" />
                 {job.organization}
+              </Link>
+              {(job.location || job.province || job.city) && (
+                <span className="flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4" />
+                  {job.location || `${job.province} ${job.city}`}
+                </span>
+              )}
+              <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-text-secondary">
+                {job.org_type}
               </span>
-              {(job.location || job.province || job.city) && <span className="flex items-center gap-1.5">
-                <MapPin className="w-4 h-4" />
-                {job.location || `${job.province} ${job.city}`}
-              </span>}
               <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
                 currentStatus === '招聘中' ? 'bg-brand/10 text-brand-dark' :
                 currentStatus === '已截止' ? 'bg-text-secondary/10 text-text-secondary' :
@@ -107,6 +136,26 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               </span>
             </div>
           </div>
+
+          {/* 页内快捷锚点导航条 */}
+          <nav
+            aria-label="岗位详情页内导航"
+            className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 text-xs sm:text-sm"
+          >
+            <span className="inline-flex items-center gap-1 font-medium text-text-secondary mr-1">
+              <Compass className="h-3.5 w-3.5 text-brand" />
+              快速跳转
+            </span>
+            {anchorItems.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="rounded-lg border border-border bg-muted/50 px-2.5 py-1 text-text-secondary hover:border-brand hover:bg-brand/5 hover:text-brand-dark transition-colors"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
 
           {/* 五个条件字段全空时的统一提示条（契约 19）：正文顶部唯一兜底文案 */}
           {showConditionNotice && (
@@ -134,7 +183,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           {/* 条件信息分区：按 detailSections 判定渲染（字段存在性），区块标题按层级口径；
               原公告原文/学历/经验/薪资各行按字段存在性渲染，字段缺失不渲染行、不编造 */}
           {conditionSection?.visible && (
-            <section className="p-5 rounded-2xl border border-brand/20 bg-brand/5">
+            <section id="condition" className="scroll-mt-24 p-5 rounded-2xl border border-brand/20 bg-brand/5">
               <h2 className="text-lg font-semibold text-brand-dark mb-3">{conditionSection.title}</h2>
               <div className="space-y-3 text-sm">
                 {job.original_major_requirements && (
@@ -166,27 +215,39 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           )}
 
           {/* 方向、职能与技能标签合并为一个分区，子组标题区分来源与性质；
-              职能标签为第 3 轮新增（docs/interaction.md §7），与方向标签同区渲染、secondary 色系区分 */}
+              方向与职能标签均可点击跳转对应筛选列表 */}
           {tagsSection?.visible && (
             <section>
               <h2 className="text-lg font-semibold text-text-primary mb-3">{tagsSection.title}</h2>
               <div className="space-y-3">
                 {job.platform_disciplines.length > 0 && (
                   <div>
-                    <p className="mb-1.5 text-xs font-medium text-text-secondary/70">方向标签（平台归类，非公告原文）</p>
+                    <p className="mb-1.5 text-xs font-medium text-text-secondary/70">方向标签（平台归类，点击查看同方向岗位）</p>
                     <div className="flex flex-wrap gap-2">
                       {job.platform_disciplines.map((d) => (
-                        <span key={d} className="px-3 py-1.5 rounded-lg text-sm bg-brand/10 text-brand-dark font-medium">{d}</span>
+                        <Link
+                          key={d}
+                          href={`/jobs?discipline=${encodeURIComponent(d)}`}
+                          className="px-3 py-1.5 rounded-lg text-sm bg-brand/10 text-brand-dark font-medium hover:bg-brand hover:text-white transition-colors"
+                        >
+                          {d}
+                        </Link>
                       ))}
                     </div>
                   </div>
                 )}
                 {(job.job_functions?.length ?? 0) > 0 && (
                   <div>
-                    <p className="mb-1.5 text-xs font-medium text-text-secondary/70">职能标签（平台归类，非公告原文）</p>
+                    <p className="mb-1.5 text-xs font-medium text-text-secondary/70">职能标签（平台归类，点击查看同职能岗位）</p>
                     <div className="flex flex-wrap gap-2">
                       {job.job_functions?.map((f) => (
-                        <span key={f} className="px-3 py-1.5 rounded-lg text-sm bg-secondary/10 text-secondary font-medium">{f}</span>
+                        <Link
+                          key={f}
+                          href={`/jobs?function=${encodeURIComponent(f)}`}
+                          className="px-3 py-1.5 rounded-lg text-sm bg-secondary/10 text-secondary font-medium hover:bg-secondary hover:text-white transition-colors"
+                        >
+                          {f}
+                        </Link>
                       ))}
                     </div>
                   </div>
@@ -207,13 +268,13 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
           {/* 原公告岗位职责：按原文列项，长文本完整渲染不截断 */}
           {responsibilitiesSection?.visible && (
-            <section>
+            <section id="responsibilities" className="scroll-mt-24">
               <h2 className="text-lg font-semibold text-text-primary mb-3">{responsibilitiesSection.title}</h2>
               <p className="text-sm text-text-secondary leading-relaxed whitespace-pre-wrap">{job.responsibilities}</p>
             </section>
           )}
 
-          {/* 优先条件：独立分区渲染（原并入标签分区，第 3 轮起按判定清单独立成区） */}
+          {/* 优先条件：独立分区渲染 */}
           {preferredSection?.visible && (
             <section>
               <h2 className="text-lg font-semibold text-text-primary mb-3">{preferredSection.title}</h2>
@@ -234,7 +295,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           )}
 
           {appWindow.visible && (
-            <section className="p-5 rounded-2xl border border-accent/20 bg-accent/5">
+            <section id="application-window" className="scroll-mt-24 p-5 rounded-2xl border border-accent/20 bg-accent/5">
               <div className="flex flex-wrap items-center gap-2 mb-3">
                 <h2 className="text-lg font-semibold text-accent">报名窗口</h2>
                 {appWindow.publicRecruitNotice && (
@@ -271,7 +332,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
           {/* 原页核验锚点：source_evidence 逐条引号展示，供回源核对 */}
           {evidenceSection?.visible && (
-            <section>
+            <section id="evidence" className="scroll-mt-24">
               <h2 className="text-lg font-semibold text-text-primary mb-3">{evidenceSection.title}</h2>
               <p className="mb-3 text-xs leading-5 text-text-secondary">以下是校验脚本必须能在来源页找到的原文片段；任一片段缺失，构建将失败。</p>
               <ul className="space-y-2 text-sm leading-6 text-text-secondary">
@@ -279,6 +340,64 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   <li key={evidence} className="rounded-xl border border-border bg-muted px-4 py-3">“{evidence}”</li>
                 ))}
               </ul>
+            </section>
+          )}
+
+          {/* 相关岗位：同单位其他岗位与相似方向推荐岗位 */}
+          {hasRelatedJobs && (
+            <section id="related-jobs" className="scroll-mt-24 space-y-6 pt-4 border-t border-border">
+              {sameOrgJobs.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-lg font-semibold text-text-primary">同单位其他岗位</h2>
+                    <Link
+                      href={`/jobs?q=${encodeURIComponent(job.organization)}`}
+                      className="text-xs font-medium text-brand hover:text-brand-dark"
+                    >
+                      查看全部 →
+                    </Link>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {sameOrgJobs.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={`/jobs/${item.id}`}
+                        className="rounded-xl border border-border bg-surface p-4 hover:border-brand/50 hover:shadow-sm transition-all"
+                      >
+                        <p className="text-sm font-semibold text-text-primary line-clamp-2">{item.title}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+                          <span>{item.city || item.province}</span>
+                          {item.education && <span>· {item.education}</span>}
+                          {item.salary && <span className="font-medium text-brand-dark">· {item.salary}</span>}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {similarJobs.length > 0 && (
+                <div>
+                  <h2 className="text-lg font-semibold text-text-primary mb-3">相似方向推荐岗位</h2>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {similarJobs.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={`/jobs/${item.id}`}
+                        className="rounded-xl border border-border bg-surface p-4 hover:border-brand/50 hover:shadow-sm transition-all"
+                      >
+                        <p className="text-sm font-semibold text-text-primary line-clamp-2">{item.title}</p>
+                        <p className="mt-1 text-xs text-text-secondary">{item.organization}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+                          <span className="rounded bg-muted px-1.5 py-0.5">{item.org_type}</span>
+                          <span>{item.city || item.province}</span>
+                          {item.salary && <span className="font-medium text-brand-dark">· {item.salary}</span>}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
           )}
 
@@ -298,17 +417,45 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
         {/* Right: Summary Card */}
         <div className="lg:col-span-1">
-          <div className="sticky top-8 p-5 rounded-2xl border border-border bg-surface space-y-5">
+          <div className="sticky top-8 p-5 rounded-2xl border border-border bg-surface space-y-4">
+            {/* 薪资与倒计时醒目摘要 */}
+            {(job.salary || deadlineBadge) && (
+              <div className="rounded-xl border border-brand/20 bg-brand/5 p-3.5 space-y-2">
+                {job.salary && (
+                  <div>
+                    <p className="text-xs text-text-secondary">公开薪资</p>
+                    <p className="mt-0.5 text-lg font-semibold text-brand-dark">{job.salary}</p>
+                  </div>
+                )}
+                {deadlineBadge && (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-text-secondary">报名倒计时</span>
+                    <span className={deadlineBadgeClass}>{deadlineBadge}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
             <a href={job.source_url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-brand text-white font-medium hover:bg-brand-dark transition-colors">
               前往来源页面 <ExternalLink className="w-4 h-4" />
             </a>
 
             <FavoriteButton jobId={job.id} />
 
-            <div className="space-y-3 text-sm">
+            <CopyLinkButton />
+
+            <Link
+              href={`/jobs?q=${encodeURIComponent(job.organization)}`}
+              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border border-border bg-muted/50 text-sm font-medium text-text-primary hover:border-brand hover:text-brand transition-colors"
+            >
+              <Building2 className="w-4 h-4" />
+              查看该单位全部岗位
+            </Link>
+
+            <div className="pt-2 space-y-3 text-sm border-t border-border-light">
               {job.education && <InfoRow icon={<GraduationCap className="w-4 h-4" />} label="学历" value={job.education} />}
               {(job.city || job.province) && <InfoRow icon={<MapPin className="w-4 h-4" />} label="地点" value={job.city || job.province} />}
-              {job.verification_level === '逐字段核验' && <InfoRow icon={<Building2 className="w-4 h-4" />} label="类型" value={job.org_type} />}
+              <InfoRow icon={<Building2 className="w-4 h-4" />} label="类型" value={job.org_type} />
               {job.published_at && <InfoRow icon={<Calendar className="w-4 h-4" />} label="发布" value={new Date(job.published_at).toLocaleDateString('zh-CN')} />}
               {job.deadline && <InfoRow icon={<Calendar className="w-4 h-4" />} label="截止" value={new Date(job.deadline).toLocaleDateString('zh-CN')} />}
               {job.salary && <InfoRow label="薪资" value={job.salary} highlight />}

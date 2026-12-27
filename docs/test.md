@@ -304,6 +304,29 @@
 - 如何运行：`npx tsx scripts/tests/data-acquisition-r4.test.ts`
 - 测试内容：依据 `docs/modules/data-acquisition-r4_interaction.md` §2 与 `scripts/audit-verified-jobs.ts` 规则，逐条验证必填字段齐全、无 `vertexaisearch.cloud.google.com` 等中转重定向 URL、`org_type`/`source_type`/`status`/`verification_level`/`platform_disciplines`/`job_functions` 全部属于合法枚举、日期格式为合法 `YYYY-MM-DD` 且 `application_opens_at` 不晚于 `deadline`、`fetched_at` 与 `last_verified` 均为 `2026-12-27`、`is_demo` 为 `false`、`招聘中` 记录未在 `2026-12-27` 之前截止、无截止日期时 `application_info` 非空、`逐字段核验` 记录使用 HTTPS 且带至少 3 段证据，以及 `逐字段核验` 与 `来源核验` 合计不少于 30 条。
 
+## 模块 ux-reputation 测试
+### getEmployerResearchGroups 四分组结构与编码校验
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §2 与 `docs/design.md` 契约 25，验证 `getEmployerResearchGroups` 固定返回 `compensation`、`reputation`、`interview`、`background` 四个分组、每组不少于 2 条链接、所有 `href` 与 `directHref` 均以 `https://` 开头，且包含空白与特殊字符的单位名和岗位名经 `encodeURIComponent` 正确编码。
+### getEmployerResearchGroups 按单位性质差异化渠道
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §2 与 `docs/interaction.md` §7 单位待遇与风评跳转中心规格，验证企业岗位包含职友集/看准薪酬、脉脉职言与天眼查/企查查工商主体核验入口；高校与事业单位岗位包含青塔/编制安家费检索、科学网考核风评与官方人事处/单位概况检索；科研院所岗位同时覆盖薪酬参考、科学网/脉脉评价与官方/工商核验；小红书条目均携带站内直达 `directHref`。
+### getResearchLinks 向后兼容契约
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §3，验证 `getResearchLinks` 保持原有 3 条小红书搜索入口签名与返回值，且自动清理首尾空白并保留 `directHref`。
+### filterJobs 的 deadline_soon 筛选与边界
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §4 与 `docs/interaction.md` §3/§6，注入固定日期验证 `deadline_soon: true` 仅保留当前状态为「招聘中」且距离截止日剩余 0 至 7 天的岗位，正确排除无截止日、超过 7 天、已过期、「已截止」、「状态待核实」与「尚未开始」的记录，并支持与其他筛选条件组合。
+### getJobFacets 分面计数统计
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §5，验证 `getJobFacets` 准确统计地区（含「其他地区」）、单位类型、岗位职能（忽略非枚举值）、主学科、当前报名状态、核验层级、7 天内即将截止数与最近 30 天新增数，且支持空数组与缺省全量目录调用。
+### getRelatedJobs 同单位与相似岗位推荐
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §6 与 `docs/interaction.md` §7 相关岗位规格，验证 `getRelatedJobs` 返回的 `sameOrgJobs` 与 `similarJobs` 均排除当前岗位、两组 `id` 互不重叠、受 `limit` 上限约束，且相似岗位按共享主学科、共享职能、同城市、同单位类型优先排序。
+### 单位风评、复制链接、卡片与三页面交互接线断言
+- 如何运行：`npx tsx scripts/tests/ux-reputation.test.ts`
+- 测试内容：依据 `docs/modules/ux-reputation_interaction.md` §7 与 `docs/interaction.md` §5–§7，对 `employer-research-links.tsx`、`copy-link-button.tsx`、`job-card.tsx`、`src/app/jobs/page.tsx`、`src/app/jobs/[id]/page.tsx` 与 `src/app/page.tsx` 源码进行结构断言，验证锚点导航、第三方参考声明、剪贴板复制与降级提示、卡片高亮与跳转入口、列表快捷场景与已选胶囊及计数、首页热词与市场观察三方向导流卡全部就位且不破坏既有契约。
+
 ## 最近一轮结果
 
 - 2026-11-04 | 范围：模块 data-foundation | 通过 6/6（jobsCatalog 完整性、audit offline、add:jobs 校验矩阵、合法批次写入与 ID 自动分配、整批拒绝无写入、批次名校验）；worktree 内首轮以迁移后 200 条口径通过，::mergelocal 处置后按 194 条（58/51/85）期望复跑全部通过；类型检查 tsc --noEmit 无错误
@@ -344,3 +367,4 @@
 - 2026-12-27 | 范围：模块 platform-arch（分支 dev/platform-arch，worktree .worktrees/platform-arch）| 通过 9/9，失败 0 | 运行 `npx tsx scripts/tests/platform-arch.test.ts` 与 `npx tsc --noEmit` 全部通过，覆盖仓库冗余清理与 `.gitignore`/`package.json` 规范、共享领域层与 `src/lib/` 兼容重导出、`StaticJobRepository` 检索筛选分页分面与相关岗位推荐、`StaticEmployerRepository` 与 `MarketService` 聚合挂接、`handleApiRequest` 全部 7 个 REST 端点成功与 OPTIONS/400/404/405/500 边界、临时端口真实 HTTP 服务端到端 `fetch` 请求及 `careerClient` 静态/API 双模式调用。
 - 2026-12-27 | 范围：模块 market-insights（第 4 轮，分支 dev/market-insights，worktree .worktrees/market-insights）| 通过 5/5 组断言，失败 0 | 运行命令：`npx tsx scripts/tests/market-insights.test.ts`（覆盖 `MARKET_ROLE_INSIGHTS` 结构完整性与真实公开来源校验、`computeMarketRoleInsights` 夹具匹配/状态判定/城市合并/代表岗位排序、空目录与零命中边界、真实目录联动与 `jobsFilterHref` 筛选一致性、`/market` 与 `/market/roles` 及 `RoleDemandCards` 接线断言）与 `npx tsc --noEmit`（0 错误）。
 - 2026-12-27 | 范围：模块 data-acquisition-r4（分支 dev/data-acquisition-r4，worktree .worktrees/data-acquisition-r4）| 通过 6/6 组断言 / 失败 0（`npx tsx scripts/tests/data-acquisition-r4.test.ts`，校验 45 条新增记录 ID 3481–3525：北京 12、上海 11、江苏 11、浙江 11；高校 20、科研院所 13、事业单位 12；哲学、交叉学科、基础文科、语言学四大方向均覆盖且零重复）；`npm run audit:jobs:offline` 通过（全库 284 条，196 逐字段 / 68 来源 / 20 关键字段）；`npx tsc --noEmit` 通过（0 错误）；一次性在线回源复核脚本（`/tmp/verify_r4.ts`，与 `scripts/audit-verified-jobs.ts` 同口径，提交前已删除）对新批次 45/45 条全部回源命中（41 逐字段核验、4 来源核验、0 关键字段核验）
+- 2026-12-27 | 范围：模块 ux-reputation（第 4 轮，分支 dev/ux-reputation，worktree .worktrees/ux-reputation）| 通过 13/共 13，失败 0（`npx tsx scripts/tests/ux-reputation.test.ts`：覆盖 `getEmployerResearchGroups` 四分组与按单位性质差异化渠道、`getResearchLinks` 兼容、`deadline_soon` 筛选、`getJobFacets` 分面统计、`getRelatedJobs` 相关岗位推荐与六处组件/页面接线断言）；兼容性复核全过：`jobs-ui.test.ts` 42/42、`detail-enrich.test.ts` 20/20、`site-design.test.ts` 4/4；`npx tsc --noEmit` 0 错误。

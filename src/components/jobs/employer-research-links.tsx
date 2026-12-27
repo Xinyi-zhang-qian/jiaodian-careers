@@ -1,51 +1,119 @@
-import { ExternalLink, Search } from 'lucide-react';
-import { getResearchLinks } from '@/lib/research-links';
+import { ExternalLink, Search, ShieldCheck, MessageSquare, Briefcase, Building2 } from 'lucide-react';
+import { getEmployerResearchGroups } from '@/lib/research-links';
+import type { EmployerResearchGroupId } from '@/lib/research-links';
 import type { Job } from '@/lib/types';
 
-export default function EmployerResearchLinks({ job }: { job: Pick<Job, 'organization' | 'title'> }) {
-  const links = getResearchLinks(job);
+function groupIcon(id: EmployerResearchGroupId) {
+  switch (id) {
+    case 'compensation':
+      return <Briefcase className="h-4 w-4 text-brand" />;
+    case 'reputation':
+      return <MessageSquare className="h-4 w-4 text-secondary" />;
+    case 'interview':
+      return <Search className="h-4 w-4 text-accent" />;
+    case 'background':
+      return <Building2 className="h-4 w-4 text-brand-dark" />;
+  }
+}
+
+export default function EmployerResearchLinks({
+  job,
+}: {
+  job: Pick<Job, 'organization' | 'title' | 'org_type' | 'city'>;
+}) {
+  const groups = getEmployerResearchGroups(job);
+  const xhsDirectLinks = groups
+    .flatMap((group) => group.links)
+    .filter((link) => Boolean(link.directHref));
 
   return (
-    <section className="rounded-2xl border border-border bg-muted p-5">
-      <div className="flex items-start gap-3">
-        <Search className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
-        <div>
-          <h2 className="text-base font-semibold text-text-primary">申请前了解单位与岗位</h2>
-          <p className="mt-1 text-xs leading-5 text-text-secondary">
-            可在小红书查看求职者分享的待遇、考核和工作体验。内容来自第三方用户，仅作线索参考；正式要求和报名状态请以来源公告为准。
-          </p>
+    <section
+      id="employer-research"
+      className="scroll-mt-24 rounded-2xl border border-border bg-muted p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold text-text-primary">单位待遇、风评与背景调研</h2>
+              <span className="rounded-md bg-brand/10 px-2.5 py-0.5 text-xs font-medium text-brand-dark">
+                已针对「{job.org_type}」定制调研渠道
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">
+              一键跳转至知乎、小红书、行业薪酬与工商核验等公开检索页面，快速交叉了解「{job.organization}」的待遇口碑、团队氛围与考核流程。
+            </p>
+          </div>
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {links.map((link) => (
-          <a
-            key={link.query}
-            href={link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-brand hover:border-brand hover:text-brand-dark"
+
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        {groups.map((group) => (
+          <div
+            key={group.id}
+            className="flex flex-col rounded-xl border border-border bg-surface p-4"
           >
-            {link.label.replace('看', '搜索')}
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+            <div className="flex items-center gap-2">
+              {groupIcon(group.id)}
+              <h3 className="text-sm font-semibold text-text-primary">{group.title}</h3>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">{group.subtitle}</p>
+
+            <div className="mt-3 flex flex-col gap-2">
+              {group.links.map((link) => (
+                <a
+                  key={`${group.id}-${link.platform}-${link.label}`}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-text-primary transition-colors hover:border-brand hover:bg-brand/5 hover:text-brand-dark"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0 rounded bg-surface px-1.5 py-0.5 text-[11px] font-medium text-brand-dark border border-border">
+                      {link.platform}
+                    </span>
+                    <span className="truncate">{link.label}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {link.badge && (
+                      <span className="hidden sm:inline text-[11px] text-text-secondary/80">
+                        {link.badge}
+                      </span>
+                    )}
+                    <ExternalLink className="h-3.5 w-3.5 text-text-secondary group-hover:text-brand" />
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
-      <div className="mt-3 border-t border-border pt-3 text-xs text-text-secondary">
-        <span>如果希望尝试小红书直达链接：</span>{' '}
-        {links.map((link, index) => (
-          <span key={link.directHref}>
-            {index > 0 ? '、' : ''}
-            <a
-              href={link.directHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-brand underline-offset-2 hover:underline"
-            >
-              {link.label}
-            </a>
-          </span>
-        ))}
-      </div>
+
+      {xhsDirectLinks.length > 0 && (
+        <div className="mt-4 border-t border-border pt-3.5 text-xs text-text-secondary">
+          <span>小红书站内直达备用入口：</span>{' '}
+          {xhsDirectLinks.map((link, index) => (
+            <span key={link.directHref}>
+              {index > 0 ? '、' : ''}
+              <a
+                href={link.directHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand underline-offset-2 hover:underline"
+              >
+                {link.label.replace('小红书', '')}
+              </a>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <p className="mt-2.5 text-xs leading-5 text-text-secondary/80">
+        第三方参考声明：以上链接跳转至外部平台公开搜索结果，相关讨论与评价由第三方用户或机构发布，不属于本站核验内容，仅作申请前交叉参考；正式薪资、编制、资格条件与报名状态请以招聘单位来源公告为准。
+      </p>
     </section>
   );
 }

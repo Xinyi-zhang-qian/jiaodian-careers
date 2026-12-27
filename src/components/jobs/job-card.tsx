@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ExternalLink, Heart, MapPin, Building2, Calendar, Building } from 'lucide-react';
+import { ExternalLink, Heart, MapPin, Building2, Calendar, Building, ShieldCheck, ArrowRight } from 'lucide-react';
 import { Job } from '@/lib/types';
 import { useFavorites } from '@/lib/use-favorites';
 import { getListingKind } from '@/lib/utils';
@@ -37,47 +37,84 @@ export default function JobCard({ job }: { job: Job }) {
   const showConditionNotice = !hasConditionInfo(job);
   const experienceLabel = job.experience && job.experience !== '不限' ? job.experience : '';
   const educationLine = [job.education, experienceLabel].filter(Boolean).join(' · ');
+  const hasTagBox = Boolean(
+    job.original_major_requirements ||
+      job.platform_disciplines.length ||
+      (job.job_functions?.length ?? 0) ||
+      job.required_skills.length
+  );
 
   return (
     <article className="p-5 rounded-2xl border border-border bg-surface hover:shadow-lg hover:border-brand/30 transition-all group">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
-          {/* 标题与「即将截止」徽标同行；条目类型与核验层级徽标独立成行，信息层级更清晰 */}
+          {/* 标题、薪资高亮与截止徽标 */}
           <div className="flex flex-wrap items-center gap-2">
-            <Link href={`/jobs/${job.id}`} className="text-lg font-medium text-text-primary hover:text-brand transition-colors">
+            <Link href={`/jobs/${job.id}`} className="text-lg font-semibold text-text-primary hover:text-brand transition-colors">
               {job.title}
             </Link>
+            {job.salary && (
+              <span className="rounded-lg border border-brand/25 bg-brand/10 px-2.5 py-0.5 text-sm font-semibold text-brand-dark">
+                {job.salary}
+              </span>
+            )}
             {deadlineBadge && (
               <span className={deadlineBadgeClass}>{deadlineBadge}</span>
             )}
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+
+          {/* 核验层级、招聘类型与条目性质 */}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             {listingKind !== '具体岗位' && (
               <span className="rounded-md bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">{listingKind}</span>
             )}
             {job.verification_level && (
-              <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${verificationBadgeClass(job.verification_level)}`}>{verificationLabel(job.verification_level)}</span>
+              <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${verificationBadgeClass(job.verification_level)}`}>
+                {verificationLabel(job.verification_level)}
+              </span>
+            )}
+            {job.recruit_type && (
+              <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${
+                job.recruit_type === '校招' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'
+              }`}>
+                {job.recruit_type}
+              </span>
+            )}
+            {currentStatus === '已截止' && (
+              <span className="px-2 py-0.5 rounded-md text-xs bg-text-secondary/10 text-text-secondary">已截止</span>
+            )}
+            {currentStatus === '尚未开始' && (
+              <span className="px-2 py-0.5 rounded-md text-xs bg-blue-50 text-blue-700">尚未开始</span>
+            )}
+            {currentStatus === '状态待核实' && (
+              <span className="px-2 py-0.5 rounded-md text-xs bg-amber-50 text-amber-700">状态以原文为准</span>
             )}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-secondary">
-            <span className="flex items-center gap-1">
-              <Building2 className="w-3.5 h-3.5" />
+
+          {/* 单位（可点查全部岗位）、地点与单位性质（所有核验层级均展示） */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-text-secondary">
+            <Link
+              href={`/jobs?q=${encodeURIComponent(job.organization)}`}
+              title={`查看「${job.organization}」全部岗位`}
+              className="flex items-center gap-1 font-medium text-text-primary hover:text-brand hover:underline underline-offset-2 transition-colors"
+            >
+              <Building2 className="w-3.5 h-3.5 text-text-secondary" />
               {job.organization}
-            </span>
+            </Link>
             <span className="flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5" />
               {job.city || job.province || '地区待核实'}
             </span>
-            {job.verification_level === '逐字段核验' && <span className="flex items-center gap-1">
-              <Building className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-text-secondary">
+              <Building className="w-3 h-3" />
               {job.org_type}
-            </span>}
+            </span>
           </div>
         </div>
 
         <button
           onClick={() => toggleFavorite(job.id)}
-          className={`p-2 rounded-lg transition-colors ${
+          className={`p-2 rounded-lg transition-colors shrink-0 ${
             favorited ? 'text-accent bg-accent/10' : 'text-text-secondary/50 hover:text-accent hover:bg-accent/5'
           }`}
           aria-label={favorited ? '取消收藏' : '收藏'}
@@ -93,29 +130,46 @@ export default function JobCard({ job }: { job: Job }) {
         </div>
       )}
 
-      {/* Professional Requirements */}
-      {!!(job.original_major_requirements || job.platform_disciplines.length || job.required_skills.length) && <div className="mt-4 p-3 rounded-xl bg-brand/5 border border-brand/20">
-        <p className="text-sm text-text-primary">
-          {job.original_major_requirements && <span className="font-medium text-brand-dark">原公告资格条件：</span>}
-          {job.original_major_requirements}
-        </p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {job.platform_disciplines.map((d) => (
-            <span key={d} className="px-2 py-0.5 rounded text-xs bg-brand/10 text-brand-dark font-medium">
-              {d}
-            </span>
-          ))}
-          {job.required_skills.slice(0, 3).map((s) => (
-            <span key={s} className="px-2 py-0.5 rounded text-xs bg-secondary/10 text-secondary font-medium">
-              {s}
-            </span>
-          ))}
+      {/* 资格条件与可点击学科/职能/技能标签 */}
+      {hasTagBox && (
+        <div className="mt-4 p-3 rounded-xl bg-brand/5 border border-brand/20">
+          {job.original_major_requirements && (
+            <p className="text-sm text-text-primary leading-relaxed">
+              <span className="font-medium text-brand-dark">原公告资格条件：</span>
+              {job.original_major_requirements}
+            </p>
+          )}
+          <div className={`${job.original_major_requirements ? 'mt-2' : ''} flex flex-wrap gap-1.5`}>
+            {job.platform_disciplines.map((d) => (
+              <Link
+                key={d}
+                href={`/jobs?discipline=${encodeURIComponent(d)}`}
+                className="px-2 py-0.5 rounded text-xs bg-brand/10 text-brand-dark font-medium hover:bg-brand hover:text-white transition-colors"
+              >
+                {d}
+              </Link>
+            ))}
+            {job.job_functions?.map((fn) => (
+              <Link
+                key={fn}
+                href={`/jobs?function=${encodeURIComponent(fn)}`}
+                className="px-2 py-0.5 rounded text-xs bg-secondary/15 text-secondary font-medium hover:bg-secondary hover:text-white transition-colors"
+              >
+                {fn}
+              </Link>
+            ))}
+            {job.required_skills.slice(0, 3).map((s) => (
+              <span key={s} className="px-2 py-0.5 rounded text-xs bg-surface border border-border text-text-secondary font-medium">
+                {s}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>}
+      )}
 
-      {/* Footer info */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-        <div className="flex flex-wrap gap-4 text-text-secondary">
+      {/* 底部元信息与快捷操作区 */}
+      <div className="mt-4 pt-3 border-t border-border-light flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-text-secondary">
           {/* 学历与经验按字段存在性渲染（契约 19），全空时不显示 */}
           {educationLine && (
             <span className="flex items-center gap-1">
@@ -123,41 +177,47 @@ export default function JobCard({ job }: { job: Job }) {
               {educationLine}
             </span>
           )}
-          {job.salary && (
-            <span className="text-brand-dark font-medium">{job.salary}</span>
+          {/* 薪资说明仅在确有其他条件字段且无公开薪资时保留；全空记录由统一提示条承接，避免第二个兜底 */}
+          {!job.salary && !showConditionNotice && (
+            <span className="text-text-secondary/70">
+              {job.verification_level === '逐字段核验' ? '薪资未公开' : '薪资以原文为准'}
+            </span>
           )}
-          {/* 薪资说明仅在确有其他条件字段时保留；全空记录由统一提示条承接，避免第二个兜底 */}
-          {!job.salary && !showConditionNotice && <span className="text-text-secondary/60">{job.verification_level === '逐字段核验' ? '薪资未公开' : '薪资以原文为准'}</span>}
-          {job.recruit_type && (
-            <span className={`px-2 py-0.5 rounded text-xs font-medium ${
-              job.recruit_type === '校招' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'
-            }`}>
-              {job.recruit_type}
+          {job.published_at && (
+            <span className="text-xs text-text-secondary">
+              发布 {new Date(job.published_at).toLocaleDateString('zh-CN')}
+            </span>
+          )}
+          {job.deadline && (
+            <span className="text-xs font-medium text-accent">
+              截止 {new Date(job.deadline).toLocaleDateString('zh-CN')}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-text-secondary">
-          {job.published_at && <span>发布 {new Date(job.published_at).toLocaleDateString('zh-CN')}</span>}
-          {job.deadline && (
-            <span className="text-accent">截止 {new Date(job.deadline).toLocaleDateString('zh-CN')}</span>
-          )}
-          {currentStatus === '已截止' && (
-            <span className="px-2 py-0.5 rounded bg-text-secondary/10 text-text-secondary">已截止</span>
-          )}
-          {currentStatus === '尚未开始' && (
-            <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700">尚未开始</span>
-          )}
-          {currentStatus === '状态待核实' && (
-            <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700">状态以原文为准</span>
-          )}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Link
+            href={`/jobs/${job.id}`}
+            className="inline-flex items-center gap-1 rounded-lg bg-brand/10 px-2.5 py-1.5 font-medium text-brand-dark hover:bg-brand hover:text-white transition-colors"
+          >
+            查看详情
+            <ArrowRight className="w-3 h-3" />
+          </Link>
+          <Link
+            href={`/jobs/${job.id}#employer-research`}
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-medium text-text-secondary hover:border-brand hover:text-brand transition-colors"
+          >
+            <ShieldCheck className="w-3 h-3" />
+            看待遇风评
+          </Link>
           <a
             href={job.source_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-0.5 text-brand hover:text-brand-dark transition-colors"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-medium text-brand hover:border-brand hover:text-brand-dark transition-colors"
           >
-            查看原文 <ExternalLink className="w-3 h-3" />
+            查看原文
+            <ExternalLink className="w-3 h-3" />
           </a>
         </div>
       </div>
