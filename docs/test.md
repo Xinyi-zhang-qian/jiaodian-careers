@@ -293,6 +293,17 @@
 - 如何运行：`npx tsx scripts/tests/market-insights.test.ts`
 - 测试内容：依据 `docs/interaction.md` §8 与 `docs/modules/market-insights_interaction.md` §4，检查 `RoleDemandCards`、`/market` 页面与 `/market/roles` 页面源码结构：确认 `/market` 更新至 `2026 年 12 月`、接入三方向对比速览表与 `RoleDemandCards` 并保留既有宏观报告、机器人专题与平台入口；确认 `/market/roles` 具备返回 `/market` 导航、三方向锚点导航与直达 `/jobs/[id]` 代表岗位链接；确认全部外链具备安全属性。
 
+## 模块 data-acquisition-r4 测试
+### 新批次规模、ID 连续唯一与目录注册去重
+- 如何运行：`npx tsx scripts/tests/data-acquisition-r4.test.ts`
+- 测试内容：依据 `docs/modules/data-acquisition-r4_interaction.md` §2 预期输出与边界检查，验证 `src/data/jobs/bj-yrd-humanities-2026-12.ts` 导出记录数不少于 42 条，`id` 自 3481 起连续递增且批内无重复，已注册进 `src/data/jobs/index.ts`，且与既有 `jobsCatalog` 其他批次在 `id` 与 `(title, organization, source_url)` 上零重复。
+### 地域、单位类型与学科方向覆盖
+- 如何运行：`npx tsx scripts/tests/data-acquisition-r4.test.ts`
+- 测试内容：依据 `docs/modules/data-acquisition-r4_design.md` §1/§2 与 `docs/modules/data-acquisition-r4_interaction.md` §2，验证北京、上海、江苏、浙江四地均采用规范简称且各不少于 10 条（江苏与浙江各自覆盖不少于 2 个城市）；单位类型覆盖高校不少于 18 条、科研院所不少于 10 条、事业单位不少于 10 条；哲学、交叉学科、基础文科、语言学四大专业方向均有充分覆盖。
+### Schema、枚举、真实链接、时效与核验层级校验
+- 如何运行：`npx tsx scripts/tests/data-acquisition-r4.test.ts`
+- 测试内容：依据 `docs/modules/data-acquisition-r4_interaction.md` §2 与 `scripts/audit-verified-jobs.ts` 规则，逐条验证必填字段齐全、无 `vertexaisearch.cloud.google.com` 等中转重定向 URL、`org_type`/`source_type`/`status`/`verification_level`/`platform_disciplines`/`job_functions` 全部属于合法枚举、日期格式为合法 `YYYY-MM-DD` 且 `application_opens_at` 不晚于 `deadline`、`fetched_at` 与 `last_verified` 均为 `2026-12-27`、`is_demo` 为 `false`、`招聘中` 记录未在 `2026-12-27` 之前截止、无截止日期时 `application_info` 非空、`逐字段核验` 记录使用 HTTPS 且带至少 3 段证据，以及 `逐字段核验` 与 `来源核验` 合计不少于 30 条。
+
 ## 最近一轮结果
 
 - 2026-11-04 | 范围：模块 data-foundation | 通过 6/6（jobsCatalog 完整性、audit offline、add:jobs 校验矩阵、合法批次写入与 ID 自动分配、整批拒绝无写入、批次名校验）；worktree 内首轮以迁移后 200 条口径通过，::mergelocal 处置后按 194 条（58/51/85）期望复跑全部通过；类型检查 tsc --noEmit 无错误
@@ -332,3 +343,4 @@
 - 2026-11-11 | 范围：整库（::ci 第 3 轮）| 通过：npm run test 9/9 套件（新增 match、detail-enrich）；npm run build 成功（/match 页已导出）；npm run audit:jobs 在线审计 216 条全量回源命中（172/33/11；处置 1114 轮换锚点 1 处）；视觉验收 pass（/match 引导态、详情页充实渲染、13 张基础截图复拍）
 - 2026-12-27 | 范围：模块 platform-arch（分支 dev/platform-arch，worktree .worktrees/platform-arch）| 通过 9/9，失败 0 | 运行 `npx tsx scripts/tests/platform-arch.test.ts` 与 `npx tsc --noEmit` 全部通过，覆盖仓库冗余清理与 `.gitignore`/`package.json` 规范、共享领域层与 `src/lib/` 兼容重导出、`StaticJobRepository` 检索筛选分页分面与相关岗位推荐、`StaticEmployerRepository` 与 `MarketService` 聚合挂接、`handleApiRequest` 全部 7 个 REST 端点成功与 OPTIONS/400/404/405/500 边界、临时端口真实 HTTP 服务端到端 `fetch` 请求及 `careerClient` 静态/API 双模式调用。
 - 2026-12-27 | 范围：模块 market-insights（第 4 轮，分支 dev/market-insights，worktree .worktrees/market-insights）| 通过 5/5 组断言，失败 0 | 运行命令：`npx tsx scripts/tests/market-insights.test.ts`（覆盖 `MARKET_ROLE_INSIGHTS` 结构完整性与真实公开来源校验、`computeMarketRoleInsights` 夹具匹配/状态判定/城市合并/代表岗位排序、空目录与零命中边界、真实目录联动与 `jobsFilterHref` 筛选一致性、`/market` 与 `/market/roles` 及 `RoleDemandCards` 接线断言）与 `npx tsc --noEmit`（0 错误）。
+- 2026-12-27 | 范围：模块 data-acquisition-r4（分支 dev/data-acquisition-r4，worktree .worktrees/data-acquisition-r4）| 通过 6/6 组断言 / 失败 0（`npx tsx scripts/tests/data-acquisition-r4.test.ts`，校验 45 条新增记录 ID 3481–3525：北京 12、上海 11、江苏 11、浙江 11；高校 20、科研院所 13、事业单位 12；哲学、交叉学科、基础文科、语言学四大方向均覆盖且零重复）；`npm run audit:jobs:offline` 通过（全库 284 条，196 逐字段 / 68 来源 / 20 关键字段）；`npx tsc --noEmit` 通过（0 错误）；一次性在线回源复核脚本（`/tmp/verify_r4.ts`，与 `scripts/audit-verified-jobs.ts` 同口径，提交前已删除）对新批次 45/45 条全部回源命中（41 逐字段核验、4 来源核验、0 关键字段核验）
