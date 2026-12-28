@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { ExternalLink, MapPin, Building2, Calendar, GraduationCap, ArrowLeft, Compass } from 'lucide-react';
+import { ExternalLink, MapPin, Building2, Calendar, GraduationCap, ArrowLeft, Compass, Link2, Mail, Phone } from 'lucide-react';
 import {
   getJob,
   getJobIds,
@@ -11,6 +11,7 @@ import {
   applicationWindow,
 } from '@/lib/data';
 import { detailSections } from '@/lib/detail-sections';
+import { extractApplicationMethods, hasApplicationMethods, linkifyTextSegments } from '@/lib/extract-apply-methods';
 import { getListingKind } from '@/lib/utils';
 import FavoriteButton from '@/components/jobs/favorite-button';
 import CopyLinkButton from '@/components/jobs/copy-link-button';
@@ -58,6 +59,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   // 五个条件字段（原公告资格条件、学历、薪资、职责、报名方式）全空时在正文顶部显示统一提示条。
   const showConditionNotice = !hasConditionInfo(job);
   const appWindow = applicationWindow(job, listingKind);
+  const appMethods = extractApplicationMethods(job.application_info || '');
+  const showAppMethods = hasApplicationMethods(appMethods);
   // 详情页各区块渲染判定（docs/interaction.md §7 第 3 轮改版）：区块是否渲染与标题口径
   // 统一由 detailSections 纯函数给出，页面按 visible 逐区渲染、按字段存在性逐行渲染。
   const sectionMap = new Map(detailSections(job).map((section) => [section.key, section]));
@@ -316,9 +319,62 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   </div>
                 )}
                 {job.application_info && (
-                  <div>
+                  <div className="space-y-2.5">
                     <p className="font-medium text-text-primary">报名方式</p>
-                    <p className="mt-1 text-text-secondary leading-relaxed whitespace-pre-wrap">{job.application_info}</p>
+                    {showAppMethods && (
+                      <div className="flex flex-wrap gap-2">
+                        {appMethods.urls.map((url) => (
+                          <a
+                            key={url}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                          >
+                            <Link2 className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate max-w-[280px]">报名链接：{url}</span>
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                          </a>
+                        ))}
+                        {appMethods.emails.map((email) => (
+                          <a
+                            key={email}
+                            href={`mailto:${email}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                          >
+                            <Mail className="h-3.5 w-3.5 shrink-0" />
+                            <span>投递邮箱：{email}</span>
+                          </a>
+                        ))}
+                        {appMethods.phones.map((phone) => (
+                          <a
+                            key={phone}
+                            href={`tel:${phone}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50"
+                          >
+                            <Phone className="h-3.5 w-3.5 shrink-0" />
+                            <span>联系电话：{phone}</span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    <p className="mt-1 text-text-secondary leading-relaxed whitespace-pre-wrap">
+                      {linkifyTextSegments(job.application_info).map((seg, idx) =>
+                        seg.href ? (
+                          <a
+                            key={`${idx}-${seg.href}`}
+                            href={seg.href}
+                            target={seg.type === 'url' ? '_blank' : undefined}
+                            rel={seg.type === 'url' ? 'noopener noreferrer' : undefined}
+                            className="text-brand underline decoration-brand/40 underline-offset-2 hover:text-brand-dark break-all"
+                          >
+                            {seg.value}
+                          </a>
+                        ) : (
+                          <span key={idx}>{seg.value}</span>
+                        ),
+                      )}
+                    </p>
                   </div>
                 )}
                 {!job.application_opens_at && !job.deadline && !job.application_info && (

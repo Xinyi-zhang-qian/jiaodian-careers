@@ -708,7 +708,8 @@ const records: Job[] = [
     job_type: '科研（博士后/助理研究员）',
     original_major_requirements: '',
     platform_disciplines: [
-      '人工智能×人文社会科学',
+      'AI4S',
+      '医学／生命科学×计算机',
     ],
     required_skills: [
       'AI或相关科学领域（等离子体/生命科学）科研背景',
@@ -757,7 +758,8 @@ const records: Job[] = [
     job_type: '科研（博士后）',
     original_major_requirements: '计算机科学、人工智能、电子信息、材料、化学、能源、物理、数学、统计等相关专业',
     platform_disciplines: [
-      '人工智能×人文社会科学',
+      'AI4S',
+      '工程×材料／能源',
     ],
     required_skills: [
       '机器学习建模与科学基础模型研究',
@@ -809,7 +811,8 @@ const records: Job[] = [
     job_type: '教学科研（教研系列）',
     original_major_requirements: '',
     platform_disciplines: [
-      '人工智能×人文社会科学',
+      'AI4S',
+      '医学／生命科学×计算机',
     ],
     required_skills: [
       '相关专业博士学位',

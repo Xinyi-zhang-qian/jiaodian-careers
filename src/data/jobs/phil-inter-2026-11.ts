@@ -187,7 +187,7 @@ const records: Job[] = [
     province: '上海', city: '上海', location: '上海市（以上海为主，链接全国与全球市场）',
     org_type: '企业', job_type: '综合',
     original_major_requirements: '',
-    platform_disciplines: ['人工智能×人文社会科学'],
+    platform_disciplines: [],
     required_skills: [],
     preferred_skills: [],
     education: '',

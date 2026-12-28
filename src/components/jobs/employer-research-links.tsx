@@ -19,12 +19,12 @@ function groupIcon(id: EmployerResearchGroupId) {
 export default function EmployerResearchLinks({
   job,
 }: {
-  job: Pick<Job, 'organization' | 'title' | 'org_type' | 'city'>;
+  job: Pick<Job, 'organization' | 'title' | 'org_type' | 'city' | 'source_url'>;
 }) {
   const groups = getEmployerResearchGroups(job);
-  const xhsDirectLinks = groups
-    .flatMap((group) => group.links)
-    .filter((link) => Boolean(link.directHref));
+  const org = job.organization.trim();
+  const bingBackupHref = (query: string) =>
+    `https://www.bing.com/search?q=${encodeURIComponent(query)}`;
 
   return (
     <section
@@ -40,11 +40,11 @@ export default function EmployerResearchLinks({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold text-text-primary">单位待遇、风评与背景调研</h2>
               <span className="rounded-md bg-brand/10 px-2.5 py-0.5 text-xs font-medium text-brand-dark">
-                已针对「{job.org_type}」定制调研渠道
+                已针对「{job.org_type}」定制直达渠道
               </span>
             </div>
             <p className="mt-1 text-xs leading-5 text-text-secondary">
-              一键跳转至知乎、小红书、行业薪酬与工商核验等公开检索页面，快速交叉了解「{job.organization}」的待遇口碑、团队氛围与考核流程。
+              点击直接打开知乎、小红书、行业薪酬或工商查询页面，快速交叉了解「{job.organization}」的待遇口碑、团队氛围与考核流程。
             </p>
           </div>
         </div>
@@ -92,27 +92,29 @@ export default function EmployerResearchLinks({
         ))}
       </div>
 
-      {xhsDirectLinks.length > 0 && (
-        <div className="mt-4 border-t border-border pt-3.5 text-xs text-text-secondary">
-          <span>小红书站内直达备用入口：</span>{' '}
-          {xhsDirectLinks.map((link, index) => (
-            <span key={link.directHref}>
-              {index > 0 ? '、' : ''}
-              <a
-                href={link.directHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-brand underline-offset-2 hover:underline"
-              >
-                {link.label.replace('小红书', '')}
-              </a>
-            </span>
-          ))}
-        </div>
-      )}
+      <div className="mt-4 border-t border-border pt-3.5 text-xs text-text-secondary">
+        <span>未登录平台或部分站点访问受限时，可用站外搜索引擎备用：</span>{' '}
+        <a
+          href={bingBackupHref(`site:zhihu.com ${org} 待遇 评价`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-brand underline-offset-2 hover:underline"
+        >
+          必应搜知乎
+        </a>
+        {' · '}
+        <a
+          href={bingBackupHref(`site:xiaohongshu.com ${org} 待遇 体验`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-brand underline-offset-2 hover:underline"
+        >
+          必应搜小红书
+        </a>
+      </div>
 
       <p className="mt-2.5 text-xs leading-5 text-text-secondary/80">
-        第三方参考声明：以上链接跳转至外部平台公开搜索结果，相关讨论与评价由第三方用户或机构发布，不属于本站核验内容，仅作申请前交叉参考；正式薪资、编制、资格条件与报名状态请以招聘单位来源公告为准。
+        第三方参考声明：以上链接直接打开外部平台对应页面（部分平台需自行登录后查看完整内容），相关讨论与评价由第三方用户或机构发布，不属于本站核验内容，仅作申请前交叉参考；正式薪资、编制、资格条件与报名状态请以招聘单位来源公告为准。
       </p>
     </section>
   );

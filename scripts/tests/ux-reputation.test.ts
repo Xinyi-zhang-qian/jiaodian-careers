@@ -123,8 +123,20 @@ test('getEmployerResearchGroups 正确处理含空白和特殊符号的单位与
   assert.ok(xhsLinks.length >= 3, '三组社区调研应包含小红书入口');
   for (const xhs of xhsLinks) {
     assert.ok(
+      xhs.href.startsWith('https://www.xiaohongshu.com/search_result?keyword='),
+      '小红书主链接应直接跳转小红书站点',
+    );
+    assert.ok(
       xhs.directHref?.startsWith('https://www.xiaohongshu.com/search_result?keyword='),
-      '小红书条目应提供直达搜索备用链接',
+      '小红书条目应提供直达链接',
+    );
+  }
+  const zhihuLinks = allLinks.filter((l) => l.platform === '知乎');
+  assert.ok(zhihuLinks.length >= 3, '三组社区调研应包含知乎入口');
+  for (const zh of zhihuLinks) {
+    assert.ok(
+      zh.href.startsWith('https://www.zhihu.com/search?'),
+      '知乎主链接应直接跳转知乎站点，不经过搜索引擎 site: 检索',
     );
   }
 });
@@ -204,11 +216,11 @@ test('getEmployerResearchGroups 按单位性质差异化配置企业、高校、
   );
 });
 
-test('getResearchLinks 保持原有 3 条小红书搜索链接向后兼容', () => {
+test('getResearchLinks 保持原有 3 条小红书直达链接向后兼容', () => {
   const links = getResearchLinks({ organization: '  北京大学  ', title: '  哲学系博士后  ' });
   assert.equal(links.length, 3);
   assert.equal(links[0].label, '看待遇分享');
-  assert.ok(links[0].href.startsWith('https://www.bing.com/search?q='));
+  assert.ok(links[0].href.startsWith('https://www.xiaohongshu.com/search_result?keyword='));
   assert.ok(links[0].directHref.startsWith('https://www.xiaohongshu.com/search_result?keyword='));
 });
 
@@ -397,7 +409,7 @@ test('EmployerResearchLinks 具备锚点、四组展示、单位性质定制提�
   assert.ok(src.includes('target="_blank"'), '外链应新标签页打开');
   assert.ok(src.includes('rel="noopener noreferrer"'), '外链应设置安全 rel');
   assert.ok(src.includes('第三方'), '应包含第三方参考声明');
-  assert.ok(src.includes('directHref'), '底部应保留小红书直达备用链接');
+  assert.ok(src.includes('bingBackupHref'), '底部应保留搜索引擎备用入口');
 });
 
 test('CopyLinkButton 支持剪贴板复制、短时反馈与降级提示', () => {

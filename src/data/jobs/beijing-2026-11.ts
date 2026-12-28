@@ -21,7 +21,7 @@ const records: JobWithWindow[] = [
     province: '北京', city: '北京', location: '北京市',
     org_type: '高校', job_type: '科研',
     original_major_requirements: '',
-    platform_disciplines: ['人工智能×人文社会科学'],
+    platform_disciplines: [],
     required_skills: ['科研项目管理', '资料整理'],
     preferred_skills: ['有相关项目管理经验者优先'],
     education: '',
