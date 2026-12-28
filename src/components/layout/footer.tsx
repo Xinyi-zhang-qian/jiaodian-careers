@@ -1,3 +1,5 @@
+import VisitCounter from './visit-counter';
+
 export default function Footer() {
   return (
     <footer className="border-t border-border mt-16 py-8 text-center text-sm text-text-secondary">
@@ -6,6 +8,7 @@ export default function Footer() {
         <p className="mt-2 text-xs text-text-secondary/70">
           信息来源：招聘单位官网、政府公告与公开招聘平台 · 申请前请以原页面为准
         </p>
+        <VisitCounter />
       </div>
     </footer>
   );

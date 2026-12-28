@@ -5,6 +5,7 @@ import { defaultJobsService, type JobsService } from '../services/jobs-service';
 import { defaultEmployersService, type EmployersService } from '../services/employers-service';
 import { defaultMarketService, type MarketService } from '../services/market-service';
 import { defaultMatchService, type MatchFilters, type MatchService } from '../services/match-service';
+import { defaultAnalyticsService, type AnalyticsService } from '../services/analytics-service';
 
 export interface ApiHttpRequest {
   method: string;
@@ -24,6 +25,7 @@ export interface ApiRouterDeps {
   employersService: EmployersService;
   marketService: MarketService;
   matchService: MatchService;
+  analyticsService?: AnalyticsService;
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -181,6 +183,7 @@ const defaultDeps: ApiRouterDeps = {
   employersService: defaultEmployersService,
   marketService: defaultMarketService,
   matchService: defaultMatchService,
+  analyticsService: defaultAnalyticsService,
 };
 
 export function handleApiRequest(
@@ -324,6 +327,41 @@ export function handleApiRequest(
       }
 
       return okResponse(deps.matchService.match(bodyObj.profile, filters, today));
+    }
+
+    // 8. GET /api/v1/analytics/stats
+    if (pathname === '/api/v1/analytics/stats') {
+      if (method !== 'GET') {
+        return errorResponse(405, 'E_METHOD_NOT_ALLOWED', '该接口仅支持 GET 请求。', { method });
+      }
+      const analytics = deps.analyticsService ?? defaultAnalyticsService;
+      return okResponse(analytics.getStats(today));
+    }
+
+    // 9. POST /api/v1/analytics/visit
+    if (pathname === '/api/v1/analytics/visit') {
+      if (method !== 'POST') {
+        return errorResponse(405, 'E_METHOD_NOT_ALLOWED', '该接口仅支持 POST 请求。', { method });
+      }
+      if (!input.bodyText || !input.bodyText.trim()) {
+        return errorResponse(400, 'E_BAD_REQUEST', '请求体不能为空，请提供 visitorId。');
+      }
+      let payload: unknown;
+      try {
+        payload = JSON.parse(input.bodyText);
+      } catch {
+        return errorResponse(400, 'E_BAD_REQUEST', '请求体不是合法的 JSON 格式。');
+      }
+      if (!payload || typeof payload !== 'object') {
+        return errorResponse(400, 'E_BAD_REQUEST', '请求体必须为 JSON 对象。');
+      }
+      const bodyObj = payload as Record<string, unknown>;
+      if (typeof bodyObj.visitorId !== 'string' || !bodyObj.visitorId.trim()) {
+        return errorResponse(400, 'E_BAD_REQUEST', 'visitorId 必须为非空字符串。');
+      }
+      const visitPath = typeof bodyObj.path === 'string' ? bodyObj.path : '/';
+      const analytics = deps.analyticsService ?? defaultAnalyticsService;
+      return okResponse(analytics.recordVisit({ visitorId: bodyObj.visitorId, path: visitPath }, today));
     }
 
     return errorResponse(404, 'E_NOT_FOUND', `未找到接口路径：${pathname}`, { pathname });
