@@ -16,6 +16,8 @@ import { getListingKind } from '@/lib/utils';
 import FavoriteButton from '@/components/jobs/favorite-button';
 import CopyLinkButton from '@/components/jobs/copy-link-button';
 import EmployerResearchLinks from '@/components/jobs/employer-research-links';
+import JobPositionsTable from '@/components/jobs/job-positions-table';
+import { findEmbeddedExcelTablesForJob } from '@/lib/excel-tables';
 
 function verificationLabel(level: string) {
   if (level === '逐字段核验') return '已核验（逐字段）';
@@ -75,9 +77,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
   const { sameOrgJobs, similarJobs } = getRelatedJobs(job, 4);
   const hasRelatedJobs = sameOrgJobs.length > 0 || similarJobs.length > 0;
+  const embeddedTables = findEmbeddedExcelTablesForJob(job.organization);
 
   // 页内快捷锚点导航条：仅渲染当前岗位实际存在的区块。
-  const anchorItems: Array<{ href: string; label: string }> = [];
+  const anchorItems: Array<{ href: string; label: string }> = [
+    { href: '#positions-table', label: embeddedTables.length > 0 ? '岗位表与要求' : '岗位一览表' },
+  ];
   if (conditionSection?.visible) anchorItems.push({ href: '#condition', label: '条件信息' });
   if (responsibilitiesSection?.visible) anchorItems.push({ href: '#responsibilities', label: '岗位职责' });
   if (appWindow.visible) anchorItems.push({ href: '#application-window', label: '报名窗口' });
@@ -172,6 +177,14 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               本条是{listingKind}级线索，不代表一个单独职位。具体岗位名称、名额和申请条件请以来源页的职位表或投递系统为准。
             </section>
           )}
+
+          {/* 岗位与要求一览表 + 关联 Excel 原表 + 同单位多岗位对比表（进入详情页一眼可见） */}
+          <JobPositionsTable
+            job={job}
+            statusLabel={currentStatus === '状态待核实' ? '状态以原文为准' : currentStatus}
+            embeddedTables={embeddedTables}
+            sameOrgJobs={sameOrgJobs}
+          />
 
           {/* 核验层级提示条按记录性质成组置于条件区块之前（docs/interaction.md §3 色彩协议） */}
           {job.verification_level === '逐字段核验' && (

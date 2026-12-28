@@ -283,6 +283,143 @@ function loadCsvRecruitmentTables(): ParsedExcelFile[] {
   return result;
 }
 
+export interface EmbeddedExcelTable {
+  sourceTitle: string;
+  sheetName: string;
+  headers: string[];
+  rows: ParsedExcelRow[];
+  totalMatchedRows: number;
+  truncated: boolean;
+}
+
+let cachedExcelFiles: ParsedExcelFile[] | null = null;
+
+function getCachedRawExcelFiles(): ParsedExcelFile[] {
+  if (cachedExcelFiles) return cachedExcelFiles;
+  const loaded: ParsedExcelFile[] = [];
+  const dir = join(process.cwd(), '招聘文件');
+  if (existsSync(dir)) {
+    const fileNames = readdirSync(dir)
+      .filter((name) => /\.xlsx?$/i.test(name) && !name.startsWith('~$'))
+      .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+
+    for (const fileName of fileNames) {
+      try {
+        const workbook = readFile(join(dir, fileName));
+        const sheets: ParsedExcelSheet[] = [];
+        let inferredTitle = parse(fileName).name;
+
+        workbook.SheetNames.forEach((sheetName, sheetIdx) => {
+          const sheet = workbook.Sheets[sheetName];
+          if (!sheet) return;
+          const matrix = utils
+            .sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' })
+            .map((row) => row.map(cellToString));
+          const nonEmptyRows = matrix.filter((row) => row.some((cell) => cell.length > 0));
+          if (nonEmptyRows.length === 0) return;
+          if (sheetIdx === 0) {
+            const headerIdx = detectHeaderRowIndex(nonEmptyRows);
+            inferredTitle = inferDisplayTitle(fileName, nonEmptyRows, headerIdx);
+          }
+          const parsed = buildSheetFromMatrix(sheetName, nonEmptyRows);
+          if (parsed) sheets.push(parsed);
+        });
+
+        if (sheets.length > 0) {
+          loaded.push(finalizeFile(fileName, fileName, inferredTitle, 'excel', sheets));
+        }
+      } catch {
+        // 跳过损坏文件
+      }
+    }
+  }
+  cachedExcelFiles = loaded;
+  return loaded;
+}
+
+function getOrgMatchNeedle(org: string): string {
+  const clean = org.replace(/（.*?）|\(.*?\)/g, '').trim();
+  // 对于「中国科学院XX研究所」「中国农业科学院XX研究所」等，保留完整机构名，避免误匹配其他分院/所。
+  if (/^中国(?:科学|农业科学|社会科学)院/.test(clean)) {
+    return clean;
+  }
+  const baseSchool = clean.match(/^(.+?(?:大学|学院|研究院|研究所|实验室|中心|博物馆|医院))/);
+  return (baseSchool ? baseSchool[1] : clean).trim();
+}
+
+function rowMatchesOrg(cellText: string, fullOrg: string, needle: string): boolean {
+  const cell = cellText.trim();
+  if (!cell) return false;
+  if (cell.includes(fullOrg)) return true;
+  if (cell === needle) return true;
+  // 若单位名本身含「大学」，避免把「浙江大学」误匹配到「浙江大学医学院附属XX医院」。
+  if (needle.endsWith('大学') && cell.includes('医院') && !fullOrg.includes('医院')) {
+    return false;
+  }
+  if (needle.length >= 4 && cell.includes(needle)) {
+    // 防止「浙江大学」把「浙江大学科技园」「浙江大学医学院」混进普通院系表
+    if (fullOrg !== needle && /医院|科技园/.test(cell) && !/医院|科技园/.test(fullOrg)) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+/**
+ * 为指定岗位查找可直接内嵌到详情页的原始 Excel 岗位表：
+ * 1. 若文件名/标题命中该招聘单位，返回整张原表（最多前 30 行）；
+ * 2. 若 `浙江招聘.xlsx` 等汇总表中有精确匹配该单位的行，仅抽取相关行组成内嵌表。
+ */
+export function findEmbeddedExcelTablesForJob(
+  organization: string,
+  maxRowsPerTable = 30,
+): EmbeddedExcelTable[] {
+  const fullOrg = organization.replace(/（.*?）|\(.*?\)/g, '').trim();
+  const needle = getOrgMatchNeedle(organization);
+  if (needle.length < 4) return [];
+
+  const rawFiles = getCachedRawExcelFiles();
+  const results: EmbeddedExcelTable[] = [];
+
+  for (const file of rawFiles) {
+    // 1. 单位专属 Excel 文件匹配
+    if (file.title.includes(needle) || file.fileName.includes(needle)) {
+      const sheet = file.sheets[0];
+      if (sheet && sheet.rows.length > 0) {
+        results.push({
+          sourceTitle: file.title,
+          sheetName: sheet.name,
+          headers: sheet.headers,
+          rows: sheet.rows.slice(0, maxRowsPerTable),
+          totalMatchedRows: sheet.rows.length,
+          truncated: sheet.rows.length > maxRowsPerTable,
+        });
+      }
+      continue;
+    }
+
+    // 2. 综合汇总 Excel（如 浙江招聘.xlsx）按单位名精确抽取匹配行
+    for (const sheet of file.sheets) {
+      const matched = sheet.rows.filter((row) =>
+        row.cells.slice(0, 3).some((cell) => rowMatchesOrg(cell, fullOrg, needle)),
+      );
+      if (matched.length > 0) {
+        results.push({
+          sourceTitle: file.title,
+          sheetName: sheet.name,
+          headers: sheet.headers,
+          rows: matched.slice(0, maxRowsPerTable),
+          totalMatchedRows: matched.length,
+          truncated: matched.length > maxRowsPerTable,
+        });
+      }
+    }
+  }
+
+  return results;
+}
+
 /**
  * 加载全部可直接展示的招聘表格：
  * 1. `招聘文件/` 下所有原始 Excel（.xlsx / .xls）
