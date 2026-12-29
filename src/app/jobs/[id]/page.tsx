@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { ExternalLink, MapPin, Building2, Calendar, GraduationCap, ArrowLeft, Compass, Link2, Mail, Phone } from 'lucide-react';
+import { ExternalLink, MapPin, Building2, Calendar, GraduationCap, Compass, Link2, Mail, Phone } from 'lucide-react';
 import {
   getJob,
   getJobIds,
@@ -17,6 +17,7 @@ import FavoriteButton from '@/components/jobs/favorite-button';
 import CopyLinkButton from '@/components/jobs/copy-link-button';
 import EmployerResearchLinks from '@/components/jobs/employer-research-links';
 import JobPositionsTable from '@/components/jobs/job-positions-table';
+import BackToJobsButton from '@/components/jobs/back-to-jobs-button';
 import { findEmbeddedExcelTablesForJob } from '@/lib/excel-tables';
 
 function verificationLabel(level: string) {
@@ -92,10 +93,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
   return (
     <div>
-      <Link href="/jobs" className="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-brand transition-colors mb-6">
-        <ArrowLeft className="w-4 h-4" />
-        返回岗位列表
-      </Link>
+      <BackToJobsButton />
 
       <div className="grid lg:grid-cols-3 gap-8">
         {/* Left: Main Content */}

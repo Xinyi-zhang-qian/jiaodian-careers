@@ -4,6 +4,12 @@ import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Filter, X, Clock, Sparkles } from 'lucide-react';
 import { getJobs, getJobFacets, getDistinctCities, normalizeCity } from '@/lib/data';
+import {
+  buildJobsUrl,
+  getSavedJobsListState,
+  isJobDetailHref,
+  saveJobsListState,
+} from '@/lib/jobs-navigation';
 import JobCard from '@/components/jobs/job-card';
 import { REGIONS, ORG_TYPES, JOB_TYPES, EDUCATION_LEVELS, JOB_STATUSES, DISCIPLINES, JOB_FUNCTIONS } from '@/lib/utils';
 
@@ -122,35 +128,71 @@ function JobsContent() {
   };
 
   const [filters, setFilters] = useState<FilterState>(() => parseFiltersFromParams(searchParams));
-  const [cities, setCities] = useState<string[]>([]);
-
-  // 当页面内通过卡片链接（如点击单位名、学科或职能标签）改变 URL 时，同步回本地筛选状态。
   const searchParamsKey = searchParams.toString();
+  const lastSyncedQueryRef = useRef<string>(searchParamsKey);
+
+  // 仅当 URL 由外部变化（如浏览器前进后退或点击标签链接）时同步回本地筛选状态，避免覆盖当前页码。
   useEffect(() => {
+    if (searchParamsKey === lastSyncedQueryRef.current) return;
+    lastSyncedQueryRef.current = searchParamsKey;
     const incoming = parseFiltersFromParams(searchParams);
     setFilters((prev) => (filtersEqual(prev, incoming) ? prev : incoming));
-  }, [searchParamsKey]);
+  }, [searchParams, searchParamsKey]);
 
-  useEffect(() => {
-    const nextCities = filters.region ? getDistinctCities(filters.region) : [];
-    setCities(nextCities);
-    if (filters.city && !nextCities.includes(normalizeCity(filters.city))) {
-      setFilters((prev) => ({ ...prev, city: '', page: 1 }));
-    }
-  }, [filters.region, filters.city]);
+  const currentQuery = buildQueryFromFilters(filters);
+  const currentUrl = buildJobsUrl(currentQuery);
 
+  // 从岗位详情页返回时恢复离开前的滚动位置；否则记录当前列表 URL，供详情页返回按钮使用。
   useEffect(() => {
-    const nextQuery = buildQueryFromFilters(filters);
-    if (nextQuery !== searchParamsKey) {
-      router.replace(nextQuery ? `/jobs?${nextQuery}` : '/jobs', { scroll: false });
+    const saved = getSavedJobsListState();
+    if (saved?.restoreScroll && saved.url === currentUrl) {
+      const targetScrollY = saved.scrollY;
+      const frameId = window.requestAnimationFrame(() => {
+        const latest = getSavedJobsListState();
+        if (!latest?.restoreScroll || latest.url !== currentUrl) return;
+        saveJobsListState(currentUrl, targetScrollY, false);
+        window.scrollTo({ top: targetScrollY, behavior: 'instant' });
+      });
+      return () => window.cancelAnimationFrame(frameId);
     }
-  }, [filters, router, searchParamsKey]);
+    saveJobsListState(currentUrl, window.scrollY, false);
+  }, [currentUrl]);
+
+  const cities = useMemo(
+    () => (filters.region ? getDistinctCities(filters.region) : []),
+    [filters.region],
+  );
+  const effectiveCity =
+    filters.city && cities.includes(normalizeCity(filters.city)) ? filters.city : '';
+
+  const commitFilters = (next: FilterState) => {
+    setFilters(next);
+    const nextQuery = buildQueryFromFilters(next);
+    const nextUrl = buildJobsUrl(nextQuery);
+    if (nextQuery !== lastSyncedQueryRef.current) {
+      lastSyncedQueryRef.current = nextQuery;
+      router.replace(nextUrl, { scroll: false });
+    }
+    saveJobsListState(nextUrl, 0, false);
+  };
+
+  const handleListClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
+    if (!anchor || anchor.target === '_blank') return;
+    if (isJobDetailHref(anchor.getAttribute('href'))) {
+      saveJobsListState(currentUrl, window.scrollY, true);
+    }
+  };
 
   const facets = useMemo(() => getJobFacets(), []);
 
   const { jobs, total, totalPages } = getJobs({
     region: filters.region,
-    city: filters.city,
+    city: effectiveCity,
     org_type: filters.org_type,
     job_type: filters.job_type,
     job_function: filters.job_function,
@@ -166,19 +208,18 @@ function JobsContent() {
   });
 
   const updateFilter = (key: keyof FilterState, value: string | boolean) => {
-    setFilters((prev) => {
-      const next = { ...prev, [key]: value, page: 1 };
-      if (key === 'region') next.city = '';
-      return next;
-    });
+    const next = { ...filters, [key]: value, page: 1 };
+    if (key === 'region') next.city = '';
+    commitFilters(next);
   };
 
   const setPage = (page: number) => {
-    setFilters((prev) => ({ ...prev, page }));
+    commitFilters({ ...filters, page });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const clearFilters = () => {
-    setFilters({ ...EMPTY_FILTERS });
+    commitFilters({ ...EMPTY_FILTERS });
   };
 
   const hasActiveFilters = Boolean(
@@ -259,7 +300,7 @@ function JobsContent() {
       clearFilters();
       return;
     }
-    setFilters({ ...EMPTY_FILTERS, ...scenario.patch, page: 1 });
+    commitFilters({ ...EMPTY_FILTERS, ...scenario.patch, page: 1 });
   };
 
   // 已选条件胶囊清单
@@ -601,7 +642,7 @@ function JobsContent() {
               )}
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-4" onClickCapture={handleListClickCapture}>
               {jobs.map((job) => (
                 <JobCard key={job.id} job={job} />
               ))}
